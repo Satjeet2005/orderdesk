@@ -9,9 +9,15 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { Agency } from '../src/models/Agency.js';
+import { Business } from '../src/models/Business.js';
 import { startDb, stopDb, clearDb } from './helpers/db.js';
 import { User } from '../src/models/User.js';
-import { createUserWithRole, registerAgency } from './helpers/auth.js';
+import {
+  createAgency,
+  createBusiness,
+  createUserWithRole,
+  registerAgency,
+} from './helpers/auth.js';
 
 const app = createApp();
 
@@ -69,5 +75,27 @@ describe('DEMO_MODE=true', () => {
     expect(blocked.body.error.message).toMatch(/Demo accounts/);
     expect((await User.findById(demo.user._id)).isActive).toBe(true);
     expect((await deactivate(normal)).status).toBe(200);
+  });
+});
+
+describe('DEMO_MODE=true: public form', () => {
+  it('a valid form says demo: true; unknown, disabled and archived forms stay identical 404s', async () => {
+    const agency = await createAgency();
+    const biz = await createBusiness(agency, { name: 'Demo Biz', vertical: 'real_estate' });
+    const ok = await request(app).get(`/api/v1/public/forms/${biz.form.publicKey}`);
+    expect(ok.status).toBe(200);
+    expect(ok.body.demo).toBe(true);
+    expect(Object.keys(ok.body).sort()).toEqual(['business', 'demo', 'form', 'renderToken']);
+
+    const unknown = await request(app).get('/api/v1/public/forms/no-such-key-at-all');
+    await Business.updateOne({ _id: biz._id }, { 'form.isEnabled': false });
+    const disabled = await request(app).get(`/api/v1/public/forms/${biz.form.publicKey}`);
+    await Business.updateOne({ _id: biz._id }, { 'form.isEnabled': true, isArchived: true });
+    const archived = await request(app).get(`/api/v1/public/forms/${biz.form.publicKey}`);
+    for (const res of [unknown, disabled, archived]) {
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual(unknown.body);
+      expect(res.body.demo).toBeUndefined();
+    }
   });
 });

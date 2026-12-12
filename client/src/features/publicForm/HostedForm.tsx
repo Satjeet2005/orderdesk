@@ -402,9 +402,19 @@ export function HostedForm({ formKey, search }: { formKey: string; search: strin
             />
           </div>
 
+          {config.demo && (
+            <p
+              id={`${baseId}-demo`}
+              role="note"
+              className="rounded-md border border-amber-700 bg-amber-50 p-3 text-sm font-medium text-amber-950"
+            >
+              Demo form. Please don&apos;t enter real personal details.
+            </p>
+          )}
           <button
             type="submit"
             disabled={pending}
+            aria-describedby={config.demo ? `${baseId}-demo` : undefined}
             className="w-full rounded-md bg-orange-700 px-4 py-3 text-base font-medium text-white hover:bg-orange-800 disabled:cursor-not-allowed disabled:opacity-70"
           >
             {pending ? 'Sending…' : 'Send'}

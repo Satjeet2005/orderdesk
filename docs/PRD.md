@@ -513,6 +513,7 @@ MongoDB-backed, in-process worker polling every `JOB_POLL_MS`:
 - A banner on every app page: "Demo: all businesses and enquiries are fictional. AI replies are drafts; nothing is sent automatically."
 - Seeded demo accounts (`isDemoAccount`) cannot change password, be deactivated or be deleted; the demo agency's businesses cannot be archived.
 - Nightly `demo_reset` job (03:00 `TZ_APP`) restores the demo agency's data from the deterministic seed (same anchor logic, relative to the current date).
+- **The demo reset must also clear public submissions.** The hosted form is public, so anyone can create leads in the demo businesses. `demo_reset` removes every lead and tombstone of the demo agency (not only seeded ones) before re-seeding. While `DEMO_MODE=true`, `GET /public/forms/:formKey` returns `demo: true` for valid forms and the hosted form shows "Demo form. Please don't enter real personal details." above the submit button.
 - Self-signups create **sandbox agencies** with the lower AI budget; a `purge_sandbox` job deletes sandbox agencies and all their data after `DEMO_SANDBOX_TTL_DAYS`.
 - The public form and simulator work in demo mode, so visitors can submit a lead and watch it arrive.
 
@@ -665,7 +666,7 @@ Each sprint: plan → approval → slices → acceptance report → owner record
 - Analytics endpoints respond under 500 ms locally on the seeded dataset (measure and record actual values).
 
 ### Sprint 4: Polish and launch
-**Build:** landing page; demo mode protections, nightly reset and sandbox purge; accessibility pass and Lighthouse scores; performance pass (bundle size, lazy-loaded routes for dashboard and settings); security review checklist (`docs/engineering-notes.md`); OpenAPI completed and Swagger in dev; README (business-first) and engineering notes; `docs/demos.md` with the four sprint videos; final deploy; tag recommendation for the owner. **[STRETCH, only with approval]** voice-note leads; drag-and-drop board.
+**Build:** landing page; demo mode protections, nightly reset (which must also clear leads created through the public form) and sandbox purge; accessibility pass and Lighthouse scores; performance pass (bundle size, lazy-loaded routes for dashboard and settings); security review checklist (`docs/engineering-notes.md`); OpenAPI completed and Swagger in dev; README (business-first) and engineering notes; `docs/demos.md` with the four sprint videos; final deploy; tag recommendation for the owner. **[STRETCH, only with approval]** voice-note leads; drag-and-drop board.
 **Acceptance:**
 - Lighthouse accessibility ≥ 90 on landing, inbox, lead detail and hosted form (actual scores recorded).
 - Demo accounts cannot be broken by visitors (tests for protections); a sandbox agency is purged after its TTL (test with a fake clock).

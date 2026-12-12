@@ -15,7 +15,7 @@ type Reply = Response | Error;
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-const config = (over: Record<string, unknown> = {}, token = 'tok-1') =>
+const config = (over: Record<string, unknown> = {}, token = 'tok-1', demo = false) =>
   json(200, {
     business: { name: 'Northstar Realty', vertical: 'real_estate' },
     form: {
@@ -26,6 +26,7 @@ const config = (over: Record<string, unknown> = {}, token = 'tok-1') =>
       ...over,
     },
     renderToken: token,
+    ...(demo && { demo: true }),
   });
 const errorReply = (status: number, code: string, details?: unknown) =>
   json(status, { error: { code, message: 'x', details } });
@@ -90,6 +91,26 @@ describe('hosted form: loading', () => {
     expect(
       screen.getByLabelText(/I agree that Northstar Realty may contact me/),
     ).toBeInTheDocument();
+  });
+
+  it('in demo mode shows a visible note just above the submit button, linked to it', async () => {
+    stubFetch([config({}, 'tok-1', true)]);
+    renderForm();
+    await screen.findByRole('heading', { name: /Contact/ });
+    const note = screen.getByRole('note');
+    expect(note).toHaveTextContent("Demo form. Please don't enter real personal details.");
+    const button = screen.getByRole('button', { name: 'Send' });
+    expect(button).toHaveAccessibleDescription(/Demo form/);
+    expect(note.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(note.nextElementSibling).toBe(button);
+  });
+
+  it('outside demo mode there is no note', async () => {
+    stubFetch([config()]);
+    renderForm();
+    await screen.findByRole('heading', { name: /Contact/ });
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(screen.queryByText(/Demo form/)).toBeNull();
   });
 
   it('shows budget and timeline only when the business asks for them', async () => {

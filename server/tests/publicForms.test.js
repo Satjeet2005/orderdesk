@@ -52,6 +52,7 @@ describe('GET /public/forms/:formKey', () => {
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
     expect(Object.keys(res.body).sort()).toEqual(['business', 'form', 'renderToken']);
+    expect(res.body).not.toHaveProperty('demo'); // DEMO_MODE is off here
     expect(res.body.business).toEqual({ name: 'Northstar Test', vertical: 'real_estate' });
     expect(Object.keys(res.body.form).sort()).toEqual([
       'askBudget',

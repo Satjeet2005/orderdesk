@@ -1,3 +1,4 @@
+import { env } from '../config/env.js';
 import { Business } from '../models/Business.js';
 import { Lead } from '../models/Lead.js';
 import { AppError } from '../utils/AppError.js';
@@ -16,9 +17,14 @@ export const findPublicBusiness = (formKey) =>
     .select('name vertical agencyId form')
     .lean();
 
-/** Everything the public page needs. No ids: only display data plus the signed render token. */
-export function getFormConfig(business, now = new Date()) {
+/**
+ * Everything the public page needs. No ids: only display data plus the signed render token.
+ * `demo: true` appears only while DEMO_MODE is on (the page then asks visitors not to type real
+ * personal details); it is part of a VALID form's response, so unknown keys stay identical 404s.
+ */
+export function getFormConfig(business, now = new Date(), demo = env.DEMO_MODE) {
   return {
+    ...(demo && { demo: true }),
     business: { name: business.name, vertical: business.vertical },
     form: {
       askBudget: business.form.askBudget,

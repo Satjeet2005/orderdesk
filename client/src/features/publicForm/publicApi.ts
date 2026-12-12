@@ -15,6 +15,8 @@ export interface FormConfig {
     consentVersion: number;
   };
   renderToken: string;
+  /** Present (true) only while the server runs in DEMO_MODE. */
+  demo?: boolean;
 }
 
 export type LoadResult =
