@@ -16,6 +16,7 @@ const MIN = 60 * 1000;
 const DAY = 24 * 60 * MIN;
 const HISTORY_DAYS = 60;
 const MAX_LEADS = 10_000;
+export const LEADS_NOTICE = '--leads is not used yet: leads are seeded from Sprint 1';
 
 // Error for bad arguments or a refused run: the CLI prints it and exits 1.
 export class SeedError extends Error {}
@@ -148,14 +149,36 @@ export async function runSeed({
   // One hash is reused for every demo account (they all share the public demo password).
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, bcryptCost);
   const { agency, businesses, users } = buildTenants(rng, anchor, passwordHash);
-  await Agency.insertMany([agency]);
-  await Business.insertMany(businesses);
-  await User.insertMany(users);
+  try {
+    await Agency.insertMany([agency]);
+    await Business.insertMany(businesses);
+    await User.insertMany(users);
+  } catch (err) {
+    // Never leave a half-seeded database behind (the next run would say "already has data").
+    // The ids are deterministic and the target was empty, so these are exactly this run's documents.
+    await Promise.allSettled([
+      Agency.deleteMany({ _id: agency._id }),
+      Business.deleteMany({ _id: { $in: businesses.map((b) => b._id) } }),
+      User.deleteMany({ _id: { $in: users.map((u) => u._id) } }),
+    ]);
+    logger.error({ target }, 'Seed failed part-way; the documents it had inserted were removed');
+    throw err;
+  }
 
-  if (leads > 0) logger.info('--leads is accepted but leads are seeded from Sprint 1');
-  const summary = { agencies: 1, businesses: businesses.length, users: users.length };
-  logger.info({ target, ...summary }, 'Seed complete');
-  return { status: 'seeded', target, ...summary };
+  const result = {
+    status: 'seeded',
+    target,
+    agencies: 1,
+    businesses: businesses.length,
+    users: users.length,
+    leads: 0,
+  };
+  if (leads > 0) {
+    logger.warn({ requested: leads }, LEADS_NOTICE);
+    result.notice = `${LEADS_NOTICE} (requested ${leads}, seeded 0)`;
+  }
+  logger.info(result, 'Seed complete');
+  return result;
 }
 
 async function main() {

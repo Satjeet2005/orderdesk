@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
@@ -6,7 +6,9 @@ import { createApp } from '../src/app.js';
 import { Agency } from '../src/models/Agency.js';
 import { Business } from '../src/models/Business.js';
 import { User } from '../src/models/User.js';
-import { runSeed, parseSeedArgs, maskHost, SeedError } from '../scripts/seed.js';
+import { readFileSync } from 'node:fs';
+import { runSeed, parseSeedArgs, maskHost, SeedError, LEADS_NOTICE } from '../scripts/seed.js';
+import { logger } from '../src/utils/logger.js';
 import { createRng } from '../scripts/seedRng.js';
 import { DEMO_PASSWORD } from '../scripts/seedData.js';
 import { startDb, stopDb, clearDb } from './helpers/db.js';
@@ -97,6 +99,61 @@ describe('seed: demo agency, businesses and users', () => {
     const values = businesses.flatMap((b) => [b.form.publicKey, b.meta.verifyToken]);
     expect(new Set(values).size).toBe(6);
     for (const v of values) expect(Buffer.from(v, 'base64url').length).toBeGreaterThanOrEqual(24);
+  });
+});
+
+describe('seed: through the real API, each demo login sees exactly its own scope', () => {
+  beforeEach(() => seed());
+
+  const loginAndList = async (email, path) => {
+    const login = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email, password: DEMO_PASSWORD });
+    return request(app).get(path).set('Authorization', `Bearer ${login.body.accessToken}`);
+  };
+
+  it('the agency admin sees all three businesses and all five users', async () => {
+    const businesses = await loginAndList('admin@jawab.demo', '/api/v1/businesses');
+    expect(businesses.body.data.map((b) => b.name).sort()).toEqual([
+      'Brightsmile Dental',
+      'Northstar Realty',
+      'Summit Coaching',
+    ]);
+    const users = await loginAndList('admin@jawab.demo', '/api/v1/users');
+    expect(users.body.meta.total).toBe(5);
+  });
+
+  it('each owner and the staff user see only their own business', async () => {
+    const expected = {
+      'owner@jawab.demo': 'Northstar Realty',
+      'staff@jawab.demo': 'Northstar Realty',
+      'owner.brightsmile@jawab.demo': 'Brightsmile Dental',
+      'owner.summit@jawab.demo': 'Summit Coaching',
+    };
+    for (const [email, name] of Object.entries(expected)) {
+      const res = await loginAndList(email, '/api/v1/businesses');
+      expect(
+        res.body.data.map((b) => b.name),
+        email,
+      ).toEqual([name]);
+    }
+  });
+
+  it('owners list only their own business users; staff cannot list users', async () => {
+    const owner = await loginAndList('owner@jawab.demo', '/api/v1/users');
+    expect(owner.body.data.map((u) => u.email).sort()).toEqual([
+      'owner@jawab.demo',
+      'staff@jawab.demo',
+    ]);
+    expect((await loginAndList('staff@jawab.demo', '/api/v1/users')).status).toBe(403);
+  });
+
+  it('seeded staff do not get the webhook verify token; owners do', async () => {
+    const northstar = (await Business.findOne({ name: 'Northstar Realty' }).lean())._id;
+    const staff = await loginAndList('staff@jawab.demo', `/api/v1/businesses/${northstar}`);
+    expect(staff.body.business).not.toHaveProperty('meta');
+    const owner = await loginAndList('owner@jawab.demo', `/api/v1/businesses/${northstar}`);
+    expect(owner.body.business.meta.verifyToken).toBeTruthy();
   });
 });
 
@@ -200,6 +257,49 @@ describe('seed: guards and arguments', () => {
     ).toMatchObject({ reset: true, yes: true, leads: 50, allowProduction: true, anchor: ANCHOR });
     expect(() => parseSeedArgs(['--wipe'])).toThrow(SeedError);
     expect(Number.isNaN(parseSeedArgs(['--leads', 'abc']).leads)).toBe(true);
+  });
+
+  it('--leads does nothing yet but says so clearly, in the log and in the result', async () => {
+    const warn = vi.spyOn(logger, 'warn');
+    const result = await seed({ leads: 25 });
+    expect(result).toMatchObject({ status: 'seeded', leads: 0 });
+    expect(result.notice).toContain('leads are seeded from Sprint 1');
+    expect(result.notice).toContain('requested 25');
+    expect(warn).toHaveBeenCalledWith({ requested: 25 }, LEADS_NOTICE);
+    expect(await User.countDocuments()).toBe(5); // nothing extra was created
+    warn.mockRestore();
+  });
+
+  it('without --leads there is no notice', async () => {
+    const result = await seed();
+    expect(result).toMatchObject({ agencies: 1, businesses: 3, users: 5, leads: 0 });
+    expect(result).not.toHaveProperty('notice');
+  });
+
+  it('a failure part-way leaves NOTHING behind, so the next run is not blocked', async () => {
+    const spy = vi.spyOn(Business, 'insertMany').mockRejectedValueOnce(new Error('db went away'));
+    await expect(seed()).rejects.toThrow('db went away');
+    spy.mockRestore();
+    expect(await Agency.countDocuments()).toBe(0);
+    expect(await Business.countDocuments()).toBe(0);
+    expect(await User.countDocuments()).toBe(0);
+    expect((await seed()).status).toBe('seeded'); // and a retry works
+  });
+
+  it('a failure after the businesses were inserted also cleans up businesses and agency', async () => {
+    const spy = vi.spyOn(User, 'insertMany').mockRejectedValueOnce(new Error('db went away'));
+    await expect(seed()).rejects.toThrow('db went away');
+    spy.mockRestore();
+    expect(await Agency.countDocuments()).toBe(0);
+    expect(await Business.countDocuments()).toBe(0);
+  });
+
+  it('seed code never uses Math.random or crypto (determinism); secrets come from the seeded PRNG only', () => {
+    for (const file of ['seed.js', 'seedData.js', 'seedRng.js']) {
+      const text = readFileSync(new URL(`../scripts/${file}`, import.meta.url), 'utf8');
+      const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, ''); // comments may mention them
+      expect(code, file).not.toMatch(/Math\.random|node:crypto|from 'crypto'/);
+    }
   });
 
   it('maskHost hides most of the hostname', () => {
