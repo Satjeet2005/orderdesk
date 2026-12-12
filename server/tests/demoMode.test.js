@@ -10,6 +10,7 @@ import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { Agency } from '../src/models/Agency.js';
 import { startDb, stopDb, clearDb } from './helpers/db.js';
+import { User } from '../src/models/User.js';
 import { createUserWithRole, registerAgency } from './helpers/auth.js';
 
 const app = createApp();
@@ -47,5 +48,26 @@ describe('DEMO_MODE=true', () => {
     const res = await registerAgency(app);
     expect(res.status).toBe(201);
     expect((await Agency.findById(res.body.user.agencyId)).isSandbox).toBe(true);
+  });
+
+  it('demo accounts cannot be deactivated, but ordinary users can', async () => {
+    const owner = await createUserWithRole('business_owner');
+    const common = { agency: owner.agency, business: owner.business };
+    const demo = await createUserWithRole('business_staff', {
+      ...common,
+      fields: { isDemoAccount: true },
+    });
+    const normal = await createUserWithRole('business_staff', common);
+    const deactivate = (target) =>
+      request(app)
+        .post(`/api/v1/users/${target.user._id}/deactivate`)
+        .set('Authorization', owner.authHeader)
+        .send({});
+
+    const blocked = await deactivate(demo);
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.error.message).toMatch(/Demo accounts/);
+    expect((await User.findById(demo.user._id)).isActive).toBe(true);
+    expect((await deactivate(normal)).status).toBe(200);
   });
 });
