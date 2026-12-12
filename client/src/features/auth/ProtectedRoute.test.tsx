@@ -106,15 +106,15 @@ describe('ProtectedRoute', () => {
   it('works as a layout route that renders nested routes', () => {
     render(
       <AuthContext.Provider value={authValue(makeUser('customer'))}>
-        <MemoryRouter initialEntries={['/cart']}>
+        <MemoryRouter initialEntries={['/app/today']}>
           <Routes>
             <Route element={<ProtectedRoute allowedRoles={['customer']} />}>
-              <Route path="/cart" element={<p>cart page</p>} />
+              <Route path="/app/today" element={<p>today page</p>} />
             </Route>
           </Routes>
         </MemoryRouter>
       </AuthContext.Provider>,
     );
-    expect(screen.getByText('cart page')).toBeInTheDocument();
+    expect(screen.getByText('today page')).toBeInTheDocument();
   });
 });

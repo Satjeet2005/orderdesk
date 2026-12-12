@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthContextValue } from '../features/auth/AuthContext';
-import { CartProvider } from '../features/cart/CartProvider';
 import { ToastProvider } from '../features/toast/ToastProvider';
 import type { Role, User } from '../types/api';
 import { Layout } from './Layout';
@@ -21,15 +20,13 @@ function renderLayout(user: User | null, isLoading = false) {
   return render(
     <AuthContext.Provider value={value}>
       <ToastProvider>
-        <CartProvider>
-          <MemoryRouter>
-            <Routes>
-              <Route element={<Layout />}>
-                <Route index element={<p>home content</p>} />
-              </Route>
-            </Routes>
-          </MemoryRouter>
-        </CartProvider>
+        <MemoryRouter>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route index element={<p>home content</p>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
       </ToastProvider>
     </AuthContext.Provider>,
   );
@@ -48,28 +45,17 @@ describe('Layout and Navbar', () => {
     expect(document.body.querySelector('a')).toBe(skip);
   });
 
-  it('guest: menu, log in, register; no cart or orders', () => {
+  it('guest: log in and register links, no log out', () => {
     renderLayout(null);
-    expect(nav().getByRole('link', { name: 'Menu' })).toBeInTheDocument();
     expect(nav().getByRole('link', { name: 'Log in' })).toBeInTheDocument();
     expect(nav().getByRole('link', { name: 'Register' })).toBeInTheDocument();
-    expect(nav().queryByRole('link', { name: 'Cart' })).not.toBeInTheDocument();
-    expect(nav().queryByRole('link', { name: 'My orders' })).not.toBeInTheDocument();
+    expect(nav().queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument();
   });
 
-  it('customer: cart and my orders and log out; no login links', () => {
-    renderLayout(makeUser('customer'));
-    expect(nav().getByRole('link', { name: 'Cart' })).toBeInTheDocument();
-    expect(nav().getByRole('link', { name: 'My orders' })).toBeInTheDocument();
+  it.each<Role>(['customer', 'staff', 'owner'])('%s: log out button, no login links', (role) => {
+    renderLayout(makeUser(role));
     expect(nav().getByRole('button', { name: 'Log out' })).toBeInTheDocument();
     expect(nav().queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument();
-  });
-
-  it.each<Role>(['staff', 'owner'])('%s: the cart and my orders links are hidden', (role) => {
-    renderLayout(makeUser(role));
-    expect(nav().queryByRole('link', { name: 'Cart' })).not.toBeInTheDocument();
-    expect(nav().queryByRole('link', { name: 'My orders' })).not.toBeInTheDocument();
-    expect(nav().getByRole('button', { name: 'Log out' })).toBeInTheDocument();
   });
 
   it('shows neither guest nor user links while the session is restoring', () => {

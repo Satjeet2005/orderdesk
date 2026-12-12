@@ -4,7 +4,6 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import { AuthProvider } from './features/auth/AuthProvider';
-import { CartProvider } from './features/cart/CartProvider';
 import { ToastProvider } from './features/toast/ToastProvider';
 import { queryClient } from './lib/queryClient';
 import './index.css';
@@ -18,9 +17,7 @@ createRoot(root).render(
       <BrowserRouter>
         <ToastProvider>
           <AuthProvider>
-            <CartProvider>
-              <App />
-            </CartProvider>
+            <App />
           </AuthProvider>
         </ToastProvider>
       </BrowserRouter>

@@ -8,7 +8,7 @@ export interface FakeResult {
 export type FakeHandler = (config: InternalAxiosRequestConfig) => FakeResult | Promise<FakeResult>;
 
 // Replaces the network under the real axios instance (interceptors included) with handlers
-// keyed like "GET /orders/mine". Unknown routes answer 404.
+// keyed like "GET /businesses". Unknown routes answer 404.
 export function installFakeApi(handlers: Record<string, FakeHandler>) {
   const calls: string[] = [];
 

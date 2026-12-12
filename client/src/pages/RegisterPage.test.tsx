@@ -132,11 +132,11 @@ describe('RegisterPage: submitting', () => {
 
   it('goes to the return-to location, but ignores an unsafe one', async () => {
     const good = await setup(
-      { pathname: '/register', state: { from: { pathname: '/checkout', search: '', hash: '' } } },
+      { pathname: '/register', state: { from: { pathname: '/app/today', search: '', hash: '' } } },
       { 'POST /auth/register': registerOk },
     );
     await fillAndSubmit(good.user);
-    expect(await screen.findByTestId('landed')).toHaveTextContent(/^\/checkout$/);
+    expect(await screen.findByTestId('landed')).toHaveTextContent(/^\/app\/today$/);
   });
 
   it('ignores an unsafe return-to', async () => {

@@ -15,11 +15,11 @@ const withResponse = (status: number, data: unknown) =>
 describe('getApiError', () => {
   it('reads the standard error body', () => {
     const err = withResponse(409, {
-      error: { code: 'CONFLICT', message: 'Order was updated', details: { id: 'x' } },
+      error: { code: 'CONFLICT', message: 'Record was updated', details: { id: 'x' } },
     });
     expect(getApiError(err)).toEqual({
       code: 'CONFLICT',
-      message: 'Order was updated',
+      message: 'Record was updated',
       details: { id: 'x' },
       status: 409,
     });

@@ -306,9 +306,9 @@ describe('LoginPage: redirects', () => {
   });
 
   it('goes back to the return-to location after login', async () => {
-    const { user } = await setup(from('/orders', '?page=2'), { 'POST /auth/login': loginOk() });
+    const { user } = await setup(from('/app/inbox', '?page=2'), { 'POST /auth/login': loginOk() });
     await fillAndSubmit(user);
-    expect(await screen.findByTestId('landed')).toHaveTextContent('/orders?page=2');
+    expect(await screen.findByTestId('landed')).toHaveTextContent('/app/inbox?page=2');
   });
 
   it.each([
@@ -346,8 +346,8 @@ describe('LoginPage: redirects', () => {
       'POST /auth/refresh': () => ({ status: 200, data: { accessToken: 'tok' } }),
       'GET /auth/me': () => ({ status: 200, data: { user: makeUser('customer') } }),
     });
-    renderAuthPages(from('/orders'));
-    expect(await screen.findByTestId('landed')).toHaveTextContent(/^\/orders$/);
+    renderAuthPages(from('/app/inbox'));
+    expect(await screen.findByTestId('landed')).toHaveTextContent(/^\/app\/inbox$/);
   });
 
   it('an already logged-in staff user lands on / (their default)', async () => {

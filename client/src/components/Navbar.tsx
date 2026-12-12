@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth/useAuth';
-import { useCart } from '../features/cart/useCart';
 import { useToast } from '../features/toast/useToast';
 import type { Role } from '../types/api';
 
@@ -12,12 +11,8 @@ interface NavItem {
   roles?: Role[];
 }
 
-// Staff and owner have no cart or personal orders, so those links are customer-only.
-// Admin links arrive with the owner/staff screens in Sprint 2.
-const CUSTOMER_LINKS: NavItem[] = [
-  { to: '/cart', label: 'Cart', roles: ['customer'] },
-  { to: '/orders', label: 'My orders', roles: ['customer'] },
-];
+// Role-aware links arrive with the Jawab shell (Sprint 0, slice 0.7).
+const PRIMARY_LINKS: NavItem[] = [];
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `block rounded px-3 py-2 text-sm font-medium ${
@@ -27,7 +22,6 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 export function Navbar() {
   const { user, isLoading, logout } = useAuth();
   const { showToast } = useToast();
-  const { itemCount } = useCart();
   // The menu is "open" only for the path it was opened on, so it closes by itself on navigation.
   const [openAtPath, setOpenAtPath] = useState<string | null>(null);
   const { pathname } = useLocation();
@@ -45,7 +39,7 @@ export function Navbar() {
     }
   };
 
-  const links = CUSTOMER_LINKS.filter((l) => user && l.roles?.includes(user.role));
+  const links = PRIMARY_LINKS.filter((l) => user && l.roles?.includes(user.role));
 
   return (
     <header className="border-b border-gray-200 bg-white">
@@ -72,29 +66,10 @@ export function Navbar() {
           id="primary-menu"
           className={`${open ? 'flex' : 'hidden'} absolute inset-x-0 top-[3.5rem] z-40 flex-col gap-1 border-b border-gray-200 bg-white p-4 md:static md:flex md:flex-row md:items-center md:border-0 md:p-0`}
         >
-          <li>
-            <NavLink to="/menu" className={linkClass}>
-              Menu
-            </NavLink>
-          </li>
           {links.map((link) => (
             <li key={link.to}>
               <NavLink to={link.to} className={linkClass}>
                 {link.label}
-                {link.to === '/cart' && itemCount > 0 && (
-                  <>
-                    {/* The count is spoken as part of the link name; the badge itself is decorative. */}
-                    <span className="sr-only">
-                      , {itemCount} {itemCount === 1 ? 'item' : 'items'}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="ml-2 inline-block min-w-5 rounded-full bg-orange-700 px-1.5 text-center text-xs text-white"
-                    >
-                      {itemCount}
-                    </span>
-                  </>
-                )}
               </NavLink>
             </li>
           ))}

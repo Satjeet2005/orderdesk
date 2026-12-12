@@ -60,50 +60,50 @@ describe('request interceptor', () => {
 describe('single-flight refresh', () => {
   it('two parallel 401s trigger exactly ONE refresh and both requests then succeed', async () => {
     const api = installFakeApi({
-      'GET /orders/mine': protectedEndpoint,
-      'GET /menu': protectedEndpoint,
+      'GET /businesses': protectedEndpoint,
+      'GET /users': protectedEndpoint,
       'POST /auth/refresh': refreshOk,
     });
 
-    const [a, b] = await Promise.all([http.get('/orders/mine'), http.get('/menu')]);
+    const [a, b] = await Promise.all([http.get('/businesses'), http.get('/users')]);
 
     expect(a.status).toBe(200);
     expect(b.status).toBe(200);
     expect(api.count('POST /auth/refresh')).toBe(1);
     // Each request: first attempt (401) plus exactly one retry.
-    expect(api.count('GET /orders/mine')).toBe(2);
-    expect(api.count('GET /menu')).toBe(2);
+    expect(api.count('GET /businesses')).toBe(2);
+    expect(api.count('GET /users')).toBe(2);
     expect(getAccessToken()).toBe(FRESH);
   });
 
   it('many parallel 401s still share one refresh', async () => {
     const api = installFakeApi({
-      'GET /orders/mine': protectedEndpoint,
+      'GET /businesses': protectedEndpoint,
       'POST /auth/refresh': refreshOk,
     });
-    const results = await Promise.all(Array.from({ length: 6 }, () => http.get('/orders/mine')));
+    const results = await Promise.all(Array.from({ length: 6 }, () => http.get('/businesses')));
     expect(results.every((r) => r.status === 200)).toBe(true);
     expect(api.count('POST /auth/refresh')).toBe(1);
   });
 
   it('a later 401 starts a new refresh (the in-flight promise is released)', async () => {
     const api = installFakeApi({
-      'GET /orders/mine': protectedEndpoint,
+      'GET /businesses': protectedEndpoint,
       'POST /auth/refresh': refreshOk,
     });
-    await http.get('/orders/mine');
+    await http.get('/businesses');
     setAccessToken('stale-again');
-    await http.get('/orders/mine');
+    await http.get('/businesses');
     expect(api.count('POST /auth/refresh')).toBe(2);
   });
 
   it('retries a request at most once: a second 401 is returned, not looped', async () => {
     const api = installFakeApi({
-      'GET /orders/mine': () => ({ status: 401, data: {} }), // rejects even the fresh token
+      'GET /businesses': () => ({ status: 401, data: {} }), // rejects even the fresh token
       'POST /auth/refresh': refreshOk,
     });
-    await expect(http.get('/orders/mine')).rejects.toMatchObject({ response: { status: 401 } });
-    expect(api.count('GET /orders/mine')).toBe(2);
+    await expect(http.get('/businesses')).rejects.toMatchObject({ response: { status: 401 } });
+    expect(api.count('GET /businesses')).toBe(2);
     expect(api.count('POST /auth/refresh')).toBe(1);
   });
 });
@@ -113,15 +113,15 @@ describe('when the refresh fails', () => {
     const onExpired = vi.fn();
     setSessionExpiredHandler(onExpired);
     const api = installFakeApi({
-      'GET /orders/mine': protectedEndpoint,
-      'GET /menu': protectedEndpoint,
+      'GET /businesses': protectedEndpoint,
+      'GET /users': protectedEndpoint,
       'GET /auth/me': protectedEndpoint,
       'POST /auth/refresh': refreshFails,
     });
 
     const results = await Promise.allSettled([
-      http.get('/orders/mine'),
-      http.get('/menu'),
+      http.get('/businesses'),
+      http.get('/users'),
       http.get('/auth/me'),
     ]);
 
@@ -135,12 +135,12 @@ describe('when the refresh fails', () => {
     const onExpired = vi.fn();
     setSessionExpiredHandler(onExpired);
     installFakeApi({
-      'GET /orders/mine': protectedEndpoint,
+      'GET /businesses': protectedEndpoint,
       'POST /auth/refresh': refreshFails,
     });
-    await http.get('/orders/mine').catch(() => undefined);
+    await http.get('/businesses').catch(() => undefined);
     setAccessToken('stale');
-    await http.get('/orders/mine').catch(() => undefined);
+    await http.get('/businesses').catch(() => undefined);
     expect(onExpired).toHaveBeenCalledTimes(2);
   });
 });

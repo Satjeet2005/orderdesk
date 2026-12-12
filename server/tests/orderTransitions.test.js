@@ -1,14 +1,11 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
-import request from 'supertest';
 import mongoose from 'mongoose';
-import { createApp } from '../src/app.js';
 import { Order, ORDER_STATUSES } from '../src/models/Order.js';
 import { transitionOrder, TRANSITIONS } from '../src/services/orderService.js';
 import { startDb, stopDb, clearDb } from './helpers/db.js';
 import { createUserWithRole } from './helpers/auth.js';
 import { createItem, createOrderFor } from './helpers/menu.js';
 
-const app = createApp();
 let item, customer, staff, owner, staff2;
 const actorOf = ({ user }) => ({ id: String(user._id), role: user.role });
 
@@ -182,24 +179,20 @@ describe('transitionOrder: concurrency', () => {
     const outcomes = new Set();
     for (let i = 0; i < 20; i++) {
       const order = await pendingOrder();
-      const [cancelRes, prepResult] = await Promise.all([
-        request(app)
-          .patch(`/api/v1/orders/${order._id}/cancel`)
-          .set('Authorization', customer.authHeader)
-          .send(),
-        transitionOrder({ orderId: order._id, to: 'preparing', actor: actorOf(staff) }).then(
+      const attempt = (to, who) =>
+        transitionOrder({ orderId: order._id, to, actor: actorOf(who) }).then(
           (value) => ({ ok: true, value }),
           (error) => ({ ok: false, error }),
-        ),
+        );
+      const [cancelResult, prepResult] = await Promise.all([
+        attempt('cancelled', customer),
+        attempt('preparing', staff),
       ]);
 
-      const cancelWon = cancelRes.status === 200;
+      const cancelWon = cancelResult.ok;
       const prepWon = prepResult.ok;
       expect(cancelWon !== prepWon, `iteration ${i}: exactly one must win`).toBe(true);
-      if (!cancelWon) {
-        expect(cancelRes.status).toBe(409);
-        expect(cancelRes.body.error.code).toBe('INVALID_TRANSITION');
-      }
+      if (!cancelWon) expect(cancelResult.error.code).toBe('INVALID_TRANSITION');
       if (!prepWon) expect(prepResult.error.code).toBe('INVALID_TRANSITION');
 
       const saved = await Order.findById(order._id);

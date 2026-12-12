@@ -31,7 +31,7 @@ function Probe() {
   );
 }
 
-function renderApp(strict = false, path = '/menu') {
+function renderApp(strict = false, path = '/about') {
   const tree = (
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[path]}>
@@ -69,8 +69,8 @@ describe('AuthProvider: session restore on start', () => {
 
   it('a guest (no valid cookie) ends up logged out without being redirected', async () => {
     installFakeApi({ 'POST /auth/refresh': () => unauthorized });
-    renderApp(true, '/menu');
-    await waitFor(() => expect(screen.getByTestId('state')).toHaveTextContent('guest at /menu'));
+    renderApp(true, '/about');
+    await waitFor(() => expect(screen.getByTestId('state')).toHaveTextContent('guest at /about'));
     expect(getAccessToken()).toBeNull();
   });
 });
@@ -81,13 +81,13 @@ describe('AuthProvider: login, logout and expiry', () => {
       'POST /auth/refresh': () => unauthorized,
       'POST /auth/login': () => ({ status: 200, data: { user: demo, accessToken: 'login-token' } }),
       'POST /auth/logout': () => ({ status: 204 }),
-      'GET /orders/mine': () => unauthorized,
+      'GET /businesses': () => unauthorized,
     });
   });
 
   it('login stores the token in memory and the user in state; logout clears both and goes home', async () => {
     const user = userEvent.setup();
-    renderApp(false, '/menu');
+    renderApp(false, '/about');
     await waitFor(() => expect(screen.getByTestId('state')).toHaveTextContent('guest'));
 
     await user.click(screen.getByText('login'));
@@ -103,15 +103,15 @@ describe('AuthProvider: login, logout and expiry', () => {
 
   it('when a refresh fails mid-session, auth state is cleared and the user goes to /login with a return-to', async () => {
     const user = userEvent.setup();
-    renderApp(false, '/orders');
+    renderApp(false, '/app/inbox');
     await waitFor(() => expect(screen.getByTestId('state')).toHaveTextContent('guest'));
     await user.click(screen.getByText('login'));
     await waitFor(() => expect(screen.getByTestId('state')).toHaveTextContent('user:'));
 
-    await http.get('/orders/mine').catch(() => undefined); // 401, then refresh fails
+    await http.get('/businesses').catch(() => undefined); // 401, then refresh fails
 
     await waitFor(() =>
-      expect(screen.getByTestId('state')).toHaveTextContent('guest at /login from /orders'),
+      expect(screen.getByTestId('state')).toHaveTextContent('guest at /login from /app/inbox'),
     );
     expect(getAccessToken()).toBeNull();
   });

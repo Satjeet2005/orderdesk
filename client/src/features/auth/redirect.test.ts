@@ -5,18 +5,18 @@ const FALLBACK = '/menu';
 
 describe('getSafeRedirect', () => {
   it('accepts plain same-site paths, with query and hash', () => {
-    expect(getSafeRedirect('/orders', FALLBACK)).toBe('/orders');
-    expect(getSafeRedirect('/orders/abc123?tab=items#top', FALLBACK)).toBe(
-      '/orders/abc123?tab=items#top',
+    expect(getSafeRedirect('/app/inbox', FALLBACK)).toBe('/app/inbox');
+    expect(getSafeRedirect('/app/leads/abc123?tab=items#top', FALLBACK)).toBe(
+      '/app/leads/abc123?tab=items#top',
     );
     expect(getSafeRedirect('/', FALLBACK)).toBe('/');
   });
 
   it('accepts a router Location object', () => {
-    expect(getSafeRedirect({ pathname: '/cart', search: '?x=1', hash: '' }, FALLBACK)).toBe(
-      '/cart?x=1',
+    expect(getSafeRedirect({ pathname: '/app/today', search: '?x=1', hash: '' }, FALLBACK)).toBe(
+      '/app/today?x=1',
     );
-    expect(getSafeRedirect({ pathname: '/cart' }, FALLBACK)).toBe('/cart');
+    expect(getSafeRedirect({ pathname: '/app/today' }, FALLBACK)).toBe('/app/today');
   });
 
   it.each([
