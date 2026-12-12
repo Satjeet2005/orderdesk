@@ -44,3 +44,15 @@ before calling a sprint done. Record the date and the commit.
 - [ ] 200% zoom and a 320 px wide window: nothing is cut off.
 - [ ] Active navigation item is identifiable without colour (underline and bold).
 - [ ] DevTools, Application: no tokens in localStorage or sessionStorage; the refresh cookie is HttpOnly, Secure, path `/api/v1/auth`.
+
+## Embedded form (needs a deployed site or two local ports)
+
+- [ ] Follow `docs/embed-test.html` (page on port 8080, app on 5173): the form appears, the frame resizes as errors appear and disappear, no scroll bar inside the frame.
+- [ ] Submit from the embedded form; the lead shows in the inbox with the host page address and the UTM values from the test URL (and no other query text).
+- [ ] Two embeds on one page both work. Rotating the form key makes the old embed show "This form is not available".
+- [ ] Block the frame (CSP `frame-src 'none'` on the host page): the plain "Open the contact form" link appears after about 8 seconds.
+- [ ] Deployed: the three `curl -sI` header checks in `docs/deploy.md` give the expected output; `/login` cannot be framed by another site.
+- [ ] On a real phone and in a WordPress page (paste the snippet into a Custom HTML block): the form is usable, the keyboard does not hide the field being typed in.
+- [ ] Screen reader: fields and errors are announced, the hidden "Company website" field is never announced or reachable with Tab.
+- [ ] Lighthouse (mobile) on `/f/<key>`: record performance and accessibility scores here.
+- [ ] Leave the form open for over 12 hours (or edit the token age in a test environment), then submit: it refreshes and sends without losing the answers.

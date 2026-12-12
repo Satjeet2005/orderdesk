@@ -32,6 +32,7 @@ when you choose to.
 | `PORT`                   | no                | Set by the host. Default 4000                                                                                              |
 | `MONGODB_URI`            | yes               | Atlas string ending in `/jawab`                                                                                            |
 | `CLIENT_ORIGIN`          | yes               | The exact Vercel origin, for example `https://jawab.vercel.app` (no trailing slash). Used for CORS                         |
+| `PUBLIC_APP_URL`         | yes               | The public Vercel origin, no trailing slash. The embed snippet and hosted form link shown to owners are built from it |
 | `JWT_ACCESS_SECRET`      | yes               | Random, at least 16 characters. Generate: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
 | `JWT_REFRESH_SECRET`     | yes               | A different random value, same rules                                                                                       |
 | `ACCESS_TOKEN_TTL`       | no                | Default `15m`                                                                                                              |
@@ -66,22 +67,32 @@ These numbers are starting points, not facts. Verify on the deployed site:
 
 - Root directory: `client`. Framework preset: Vite. Build `npm run build`, output `dist`.
 - `vercel.json` lives at the repository root of the Vercel project. If you set the project root to
-  `client`, copy it there. It contains only the API rewrite:
+  `client`, copy it there. It has the API rewrite and the framing/caching headers. Replace
+  `YOUR-API-HOST` with the Render hostname before deploying. A test (`client/src/test/vercelHeaders.test.ts`)
+  evaluates the header rules against sample paths:
 
-  ```json
-  {
-    "rewrites": [
-      {
-        "source": "/api/:path*",
-        "destination": "https://YOUR-API-HOST/api/:path*"
-      }
-    ]
-  }
+  | Path | `Content-Security-Policy` | `X-Frame-Options` | `Cache-Control` |
+  | --- | --- | --- | --- |
+  | `/f/*` (hosted form) | `frame-ancestors *` (any site may embed it) | none | none |
+  | everything else | `frame-ancestors 'none'` | `DENY` | none |
+  | `/embed.js` | `frame-ancestors 'none'` | `DENY` | `public, max-age=3600` |
+
+  The `/f/*` rule and the negative-lookahead rule `/((?!f/).*)` never match the same path, so no path
+  gets two policies. `X-Frame-Options` is deliberately absent on `/f/*`: it cannot express "any site"
+  and would override `frame-ancestors` in some browsers.
+
+- `PUBLIC_APP_URL` (server env) must be the Vercel origin. The embed snippet shown to owners is built from it
+  on the server, never from the request.
+- After deploying, check the real headers (replace the host and a real form key):
+
+  ```
+  curl -sI https://<vercel-domain>/f/<form-key>   | grep -i -E 'content-security-policy|x-frame-options'
+  curl -sI https://<vercel-domain>/login          | grep -i -E 'content-security-policy|x-frame-options'
+  curl -sI https://<vercel-domain>/embed.js       | grep -i cache-control
   ```
 
-  Replace `YOUR-API-HOST` with the Render hostname before deploying.
-
-- No framing or CSP rules yet. They arrive with the public enquiry form in Sprint 1.
+  Expected: `frame-ancestors *` and no `x-frame-options` for the first, `frame-ancestors 'none'` and `DENY`
+  for the second, `public, max-age=3600` for the third.
 - Single page app fallback: Vercel's Vite preset serves `index.html` for unknown paths. Check that
   a refresh on `/app/inbox` works.
 - Leave `VITE_API_URL` unset: the client uses relative `/api/v1` URLs.

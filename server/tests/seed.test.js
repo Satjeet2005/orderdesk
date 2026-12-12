@@ -275,6 +275,18 @@ describe('seed: guards and arguments', () => {
     expect(await Lead.countDocuments()).toBe(700);
   });
 
+  it('docs/embed-test.html uses the seeded Northstar form key (and the key does not depend on now)', async () => {
+    await seed();
+    const key = (await Business.findOne({ name: 'Northstar Realty' }).lean()).form.publicKey;
+    const html = readFileSync(new URL('../../docs/embed-test.html', import.meta.url), 'utf8');
+    expect(html.match(/data-form="([^"]+)"/g)).toEqual([
+      `data-form="${key}"`,
+      `data-form="${key}"`,
+    ]);
+    await seed({ reset: true, yes: true, now: new Date(ANCHOR.getTime() + 40 * DAY) });
+    expect((await Business.findOne({ name: 'Northstar Realty' }).lean()).form.publicKey).toBe(key);
+  });
+
   it('--leads 0 seeds tenants only', async () => {
     expect(await seed()).toMatchObject({ users: 5, leads: 0 });
     expect(await Lead.countDocuments()).toBe(0);

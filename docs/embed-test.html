@@ -1,0 +1,55 @@
+<!doctype html>
+<!--
+  Cross-origin embed test for the Jawab form. This page stands in for a customer's website.
+
+  Why a different port matters: the browser treats http://localhost:8080 and http://localhost:5173
+  as different origins, exactly like a customer's domain and ours. Opening this file with
+  file:// or serving it from the app's own port would hide origin problems.
+
+  1. API:     cd server && npm run seed && npm run dev          (http://localhost:4000)
+  2. App:     cd client && npm run dev                          (http://localhost:5173)
+  3. This page, on another port (any static server; this one is built into Python):
+              cd docs && python3 -m http.server 8080
+  4. Open:    http://localhost:8080/embed-test.html?utm_source=google&utm_medium=cpc&utm_campaign=test
+
+  The form key below is the seeded Northstar Realty key (demo data, public on purpose). A test in
+  server/tests/seed.test.js fails if the seed ever produces a different one.
+
+  What to check by hand:
+  - The form appears inside this page, and the frame grows and shrinks as the form changes
+    (submit empty to see error messages, then fill it in).
+  - Submit once: the lead appears in the Northstar inbox with source web_form, the page address
+    http://localhost:8080/embed-test.html and the UTM values above (only those, no other query text).
+  - Tab through the form: focus never lands on a hidden field.
+  - Block the frame (browser dev tools, or serve this page with a CSP of "frame-src 'none'"):
+    after about 8 seconds a plain "Open the contact form" link appears below.
+  - The second embed further down works independently (several forms on one page).
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Embed test: Jawab form on another origin</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+      .box { border: 1px dashed #999; padding: 0.5rem; margin: 1rem 0; }
+    </style>
+  </head>
+  <body>
+    <h1>Customer website (test page)</h1>
+    <p>Origin of this page: <code id="origin"></code>. The form below is served from the Jawab app.</p>
+
+    <div class="box">
+      <script src="http://localhost:5173/embed.js" data-form="DZvKWexeNzVS5TZBYIwiAV3KW0MhKLUS" async></script>
+    </div>
+
+    <h2>A second form on the same page</h2>
+    <div class="box">
+      <script src="http://localhost:5173/embed.js" data-form="DZvKWexeNzVS5TZBYIwiAV3KW0MhKLUS" async></script>
+    </div>
+
+    <script>
+      document.getElementById('origin').textContent = location.origin;
+    </script>
+  </body>
+</html>
