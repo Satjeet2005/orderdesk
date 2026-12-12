@@ -205,6 +205,7 @@ AI_DAILY_CALLS_SANDBOX_AGENCY=40
 SECRETS_ENC_KEY=                            # 32 bytes, base64; encrypts webhook secrets (Section 13.2)
 JOB_POLL_MS=2000
 PUBLIC_FORM_RATE_PER_HOUR=20
+FORM_TOKEN_SECRET=                          # optional; derived from JWT_ACCESS_SECRET with a domain label when unset
 ```
 Existing variables stay (`MONGODB_URI`, JWT secrets, `CLIENT_ORIGIN`, `TRUST_PROXY_HOPS`, etc.). Add each new variable to `config/env.js` (Zod) **in the sprint that first uses it**. Gemini variables are optional until Sprint 2; when missing, AI features return a clear "AI not configured" state instead of crashing.
 
@@ -252,13 +253,15 @@ Existing fields stay (`name`, `email` unique, `passwordHash` select:false, `refr
 | source | enum `web_form | meta_ads_sim | csv_import | manual | voice_note` |
 | externalId | optional; dedupe key per source (form submission key, Meta `leadgen_id`, CSV row hash) |
 | attribution | `{ pageUrl, utmSource, utmMedium, utmCampaign, referrerHost }` all optional, bounded lengths |
-| contact | `{ name (1–80), phone (E.164, required unless email present), email (optional) }` |
+| contact | `{ name (1–80), phone (E.164, required unless email or phoneRaw present), phoneRaw (what was typed when it was not a valid number, max 30), email (optional), isDemo (bool, default false) }`. `isDemo` is true only on seeded leads, whose numbers come from the fictional block `+91 00000 xxxxx`; real leads can never use that block (model rule) |
 | message | raw enquiry text, max 2,000 |
 | language | enum `en | hi | hinglish | pa | other` (set by triage; seeded otherwise) |
-| consent | `{ given: bool, at, textVersion }` (required true for web_form) |
+| formAnswers | `{ budget (free text, max 40), timeline (immediate|within_3_months|later|unknown) }`, only what the public form asked; not AI output |
+| consent | `{ given: bool, at, textVersion }` (required true for web_form; `textVersion` is the version the visitor saw) |
 | ai | `{ status: pending|done|failed|skipped, extracted: {...}, urgency: hot|warm|cold, score: 0–100, reasons: [string], summary (max 240), isSpam, spamReason, model, promptVersion, at, error }` |
 | status | enum `new | contacted | qualified | visit | negotiation | won | lost`, default `new` |
-| statusHistory | `[{ status, at, by }]` |
+| statusHistory | `[{ status, at, by, lostReason?, wonValuePaise? }]` |
+| activity | `[{ type: spam_flagged|spam_cleared|assigned|unassigned|follow_up_set|follow_up_cleared, at, by }]`, last 200 kept (`$slice`) |
 | version | number, incremented on every status change |
 | assignedTo | User (same business) |
 | firstResponseAt | set once (Section 9.6) |
@@ -275,7 +278,7 @@ Existing fields stay (`name`, `email` unique, `passwordHash` select:false, `refr
 - `clinic`: `treatment`, `preferredDate` (ISO date or null).
 - `coaching`: `course`, `studentClass`.
 
-Indexes: `{ businessId: 1, status: 1, createdAt: -1 }`, `{ businessId: 1, createdAt: -1 }`, `{ agencyId: 1, createdAt: -1 }`, `{ businessId: 1, 'contact.phone': 1, createdAt: -1 }`, `{ businessId: 1, nextFollowUpAt: 1 }`, `{ businessId: 1, firstResponseAt: 1 }`, unique partial `{ businessId: 1, source: 1, externalId: 1 }` where `externalId` exists.
+Indexes: `{ businessId: 1, status: 1, createdAt: -1 }`, `{ businessId: 1, createdAt: -1 }`, `{ agencyId: 1, createdAt: -1 }`, `{ businessId: 1, 'contact.phone': 1, createdAt: -1 }`, `{ businessId: 1, nextFollowUpAt: 1 }`, `{ businessId: 1, firstResponseAt: 1 }`, `{ businessId: 1, 'ai.score': -1, createdAt: -1 }` (hot-first sort), unique partial `{ businessId: 1, source: 1, externalId: 1 }` where `externalId` exists.
 
 ### 7.5 `Reply`
 `agencyId`, `businessId`, `leadId` (indexed), `channel` (`whatsapp | email`), `language`, `draftText`, `finalText`, `origin` (`ai | manual`), `status` (`draft | sent | discarded`), `openedAt`, `sentAt`, `createdBy`, `sentBy`, `model`, `promptVersion`, `guardrailFlags[]`.
@@ -351,7 +354,7 @@ Moving to `won` may include `wonValuePaise`. Moving to `lost` requires a `lostRe
 Notes and call logs are appended (never edited; author can delete own note within 10 minutes). `nextFollowUpAt` can be set or cleared; quick picks in the UI (tomorrow 10:00, in 3 days 10:00, next Monday 10:00, all in `TZ_APP`). `assignedTo` must be an active user of the same business.
 
 ### 9.6 First response (powers "speed to lead")
-`firstResponseAt` is set **once**, to the earliest of: a reply marked sent, a call logged, or the first move out of `new`. Never overwritten. Response time = `firstResponseAt - createdAt`. Leads without a first response count as "awaiting reply" with their age.
+`firstResponseAt` is set **once**, to the earliest of: a reply marked sent, a call logged, or the first move out of `new` to any status **other than `lost`** (closing a lead as lost is not a response). Set with an `updateOne` filtered on `firstResponseAt: null`, so concurrent events cannot overwrite it. Response time = `firstResponseAt - createdAt`. Leads without a first response count as "awaiting reply" with their age.
 
 ### 9.7 Erasure
 `DELETE /leads/:id` (owner/admin) hard-deletes the lead and its replies and writes a `LeadTombstone` without personal data. Reports already generated keep their aggregate numbers (they contain no personal data). Pino must redact phone, email, message and names everywhere.
@@ -373,8 +376,8 @@ Usage: `<script src="https://<app>/embed.js" data-form="<publicKey>" async></scr
 ### 10.3 Public API
 | Method & path | Notes |
 |---|---|
-| `GET /api/v1/public/forms/:formKey` | Form config: business display name, vertical, toggles, consent text and version. 404 if disabled, archived or unknown. No internal ids. |
-| `POST /api/v1/public/forms/:formKey/submissions` | Header `Idempotency-Key` (8–64). Body: contact, message, optional budget/timeline, `consent: true`, `consentVersion`, `renderedAt`, honeypot, attribution. Rate limited per IP (`PUBLIC_FORM_RATE_PER_HOUR`) and per form (500/day). First submission 201, replay 200 with the same body. Response contains no lead id or internal data, only `{ ok: true }`. |
+| `GET /api/v1/public/forms/:formKey` | Form config: business display name, vertical, toggles, consent text and version, and a signed `renderToken`. 404 if disabled, archived or unknown. No internal ids. |
+| `POST /api/v1/public/forms/:formKey/submissions` | Header `Idempotency-Key` (8–64). Body: contact, message, optional budget/timeline, `consent: true`, `consentVersion` (1..current), `renderToken` (from the GET response; **never a client timestamp**), honeypot (`companyUrl`), attribution. Rate limited per IP (`PUBLIC_FORM_RATE_PER_HOUR`) and per form (500/day). First submission 201, replay 200 with the same body. Response contains no lead id or internal data, only `{ ok: true }`. |
 
 ### 10.4 Simulated Meta Lead Ads webhook
 Mirrors Meta's real shape closely enough to be credible, and is **labelled "Meta Lead Ads (simulated)" in the UI and README**.
@@ -492,9 +495,9 @@ HMAC verification needs the raw secret, so it cannot be hashed. Store it encrypt
 
 ### 13.4 `vercel.json`
 - Rewrite `/api/*` → API origin (same-origin cookies, Appendix A).
-- `/f/*` responses: `Content-Security-Policy: frame-ancestors *` (embeddable on any site).
-- All other routes: `frame-ancestors 'self'` and `X-Frame-Options: DENY` equivalent (prevents clickjacking of the app).
-- `/embed.js`: long cache with a version query string.
+- `/f/*` responses: `Content-Security-Policy: frame-ancestors *` (embeddable on any site) and **no** `X-Frame-Options`.
+- All other routes: `Content-Security-Policy: frame-ancestors 'none'` plus `X-Frame-Options: DENY` (prevents clickjacking of the app). Vercel applies every matching header rule, so the non-`/f/*` rule excludes `/f/*` with a negative lookahead.
+- `/embed.js`: `Cache-Control: public, max-age=3600` (the snippet URL has no version, so a long cache would leave customers on stale code).
 
 ### 13.5 Job queue (`jobs/queue.js`, `jobs/worker.js`)
 MongoDB-backed, in-process worker polling every `JOB_POLL_MS`:
@@ -753,6 +756,16 @@ Matches this PRD; no out-of-scope additions; validation, tenancy scoping and aut
 - **D7 (change password).** A wrong current password is a 400, not a 401, so the client does not mistake it for an expired session. A successful change replaces the stored refresh hash, which ends every other session, and returns a fresh session for the current one. Access tokens held elsewhere live out their 15 minutes.
 - **D8 (isolation suite).** Every route is registered through `defineRoute` (`routes/routeMeta.js`) with an explicit access declaration: a capability from the matrix, `self` (any logged-in user acting on their own account) or `public`. The isolation suite reads that metadata and also walks the real Express router stack (a test-only walker with its own unit tests), so a route registered without the helper is still found. The suite fails if a route has no metadata, has no isolation entry (or an entry is stale), or lacks the guards its metadata promises (token check, then account gate, plus `requireCapability` on routes with no resource to hide). For each route it proves 401 without a token, `PASSWORD_CHANGE_REQUIRED` (except the exempt `me` and `change-password`), blocked inactive and archived-business users, 404 across agencies and across businesses with a body identical to a nonexistent id, and 403 for a missing capability inside the caller's own scope.
 - **D9 (seeded secrets).** The Sprint 0 seed fills form keys and verify tokens from the seeded PRNG, because they are public demo values and the seed must be reproducible. **Sprint 2 must not extend that to webhook secrets.** When Sprint 2 adds `meta.secretEnc`, the seed must generate each business's Meta webhook secret with `crypto` (random bytes) at seed time and store it AES-GCM encrypted with `SECRETS_ENC_KEY`, never derive it from the seeded PRNG, because a reproducible secret is a known secret. The seed tests then need to assert the secret differs between two seed runs, while everything else stays identical.
+
+### Decisions made during Sprint 1 (recorded at the owner's approval)
+- **D10 (render token).** The anti-bot timing rule never trusts a client-supplied time. `GET /public/forms/:formKey` returns a `renderToken`: an HMAC-SHA256 (`v1.<payload>.<signature>`) over `{ formKey, issuedAt, nonce }`. The submission returns it and the server measures the gap: under 3 s the lead is stored as spam (`too_fast`) with a normal `201 { ok: true }`, so a bot learns nothing; older than 12 h is `400 FORM_EXPIRED` (the page fetches a new token); forged, truncated, missing, from the future or issued for another form is `400`. The key is `FORM_TOKEN_SECRET`, or, when unset, HMAC(`JWT_ACCESS_SECRET`, `"jawab:form-render-token:v1"`), so a render token can never be mistaken for another signature. The token is stateless and reusable inside its window, so it only stops bots that post at once or forge times; a bot that waits 3 s is handled by the honeypot and rate limits. An `Idempotency-Key` replay is answered before the token is examined, so a late retry still succeeds.
+- **D11 (demo numbers replace a WhatsApp override).** India has no reserved fictional number range, so seeded leads use `+91 00000 xxxxx`, a block nothing can dial (Indian numbers cannot start with 0 after +91). Seeded leads carry `contact.isDemo: true`; the model refuses `isDemo` outside the block and refuses real leads inside it. The UI shows a "demo number" tag and **disables** `tel:` and Open in WhatsApp for `isDemo` leads, with a short explanation. Leads from the live form have real numbers and working buttons. This **replaces** the earlier idea of a Sprint 2 demo-mode WhatsApp override. The three business display numbers move into the same block. Seeded numbers are inserted directly (never through intake), so they cannot trip the phone rule or create accidental duplicates; the seed sets `duplicateOf` itself.
+- **D12 (lead routes).** List, create and the Today queue are nested under the business (`/businesses/:id/leads`, resolved with `resolveBusiness`, so admins name the business and business users can only name their own). Single-lead routes are flat (`/leads/:id`), scoped by the tenancy filter. 404 before 403 (D2) applies to both.
+- **D13 (atomic counters and first response).** The notes cap (200, shared by notes and call logs) is enforced in the update filter (`'notes.199': { $exists: false }`), not read-then-write. `firstResponseAt` is set only by `updateOne` filtered on `firstResponseAt: null`. Both are tested with concurrent calls.
+- **D14 (client phone validation).** The public form validates phones with a light regex only; `libphonenumber-js` runs on the server only, so the public form chunk stays small. The server is authoritative.
+- **D15 (spam flag and activity).** Anyone with lead access can set or clear `isSpam` through PATCH; each change is written to the lead's `activity` list (as are assignment and follow-up changes).
+- **D16 (AI fields on seeded leads).** Seeded leads carry precomputed `ai` fields marked `model: 'seed'`; the UI never presents them as Gemini output. Live leads show "Not analysed yet" until Sprint 2. Sprint 2 recomputes seed scores with the real scorer so seeded and live data agree.
+- **D17 (limits).** Public submissions are limited per IP (`PUBLIC_FORM_RATE_PER_HOUR`, default 20) and per form (500 per day). The limiters are in memory (per process, reset on restart), which is acceptable for one API instance; the per-form limiter runs after the form is resolved so unknown keys cannot fill its memory.
 
 ---
 

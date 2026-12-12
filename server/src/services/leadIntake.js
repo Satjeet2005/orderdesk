@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Lead, LEAD_SOURCES, MAX_MESSAGE } from '../models/Lead.js';
+import { Lead, LEAD_SOURCES, MAX_MESSAGE, TIMELINES } from '../models/Lead.js';
 import { AppError } from '../utils/AppError.js';
 import { normalizePhone } from '../utils/phone.js';
 import { evaluateSpam } from './spamRules.js';
@@ -37,6 +37,12 @@ const intakeInput = z.object({
     email: z.string().trim().toLowerCase().max(254).pipe(z.email()).optional(),
   }),
   message: z.string().max(MAX_MESSAGE).optional(),
+  formAnswers: z
+    .object({
+      budget: z.string().trim().max(40).optional(),
+      timeline: z.enum(TIMELINES).optional(),
+    })
+    .optional(),
   attribution: attributionInput.optional(),
   consent: z.object({ given: z.boolean(), textVersion: z.number().int().min(1) }).optional(),
   honeypotFilled: z.boolean().optional(),
@@ -116,6 +122,7 @@ export async function createLead({ scope, now = new Date(), ...input }) {
       email,
     }),
     message,
+    formAnswers: compact(data.formAnswers),
     consent: data.consent ? { ...data.consent, at: now } : undefined,
     status: 'new',
     statusHistory: [{ status: 'new', at: now, by: data.createdBy ?? null }],
@@ -129,6 +136,7 @@ export async function createLead({ scope, now = new Date(), ...input }) {
       : { status: 'pending' },
     createdAt: now,
   };
+  if (doc.formAnswers && Object.keys(doc.formAnswers).length === 0) delete doc.formAnswers;
   if (doc.attribution && Object.keys(doc.attribution).length === 0) delete doc.attribution;
 
   try {

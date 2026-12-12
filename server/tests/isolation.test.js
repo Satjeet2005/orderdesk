@@ -49,6 +49,11 @@ const TABLE = {
   'POST /api/v1/auth/refresh': { public: true },
   'POST /api/v1/auth/logout': { public: true },
 
+  // Public enquiry form: no login, so no tenant to cross. tests/publicForms.test.js proves what
+  // matters here: only display data comes back, no ids, and a lead lands only in the form's business.
+  'GET /api/v1/public/forms/:formKey': { public: true },
+  'POST /api/v1/public/forms/:formKey/submissions': { public: true },
+
   'GET /api/v1/auth/me': { self: true },
   'POST /api/v1/auth/change-password': {
     self: true,

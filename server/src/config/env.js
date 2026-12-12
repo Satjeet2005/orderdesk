@@ -10,6 +10,12 @@ const schema = z.object({
   ACCESS_TOKEN_TTL: z.string().min(1).default('15m'),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+  // Signs the form render tokens. Optional: derived from JWT_ACCESS_SECRET with a domain label when unset.
+  FORM_TOKEN_SECRET: z
+    .string()
+    .min(16, 'FORM_TOKEN_SECRET must be at least 16 characters')
+    .optional(),
+  PUBLIC_FORM_RATE_PER_HOUR: z.coerce.number().int().positive().default(20),
   APP_NAME: z.string().min(1).default('Jawab'),
   // z.coerce.boolean would treat the string "false" as true, so spell it out.
   DEMO_MODE: z

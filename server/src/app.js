@@ -7,12 +7,19 @@ import { env } from './config/env.js';
 import { logger } from './utils/logger.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
-import { createAuthLimiter, createGlobalLimiter } from './middleware/rateLimiters.js';
+import {
+  createAuthLimiter,
+  createGlobalLimiter,
+  createPublicFormLimiters,
+} from './middleware/rateLimiters.js';
 import { createApiRouter } from './routes/index.js';
 import { defineRoute, publicRoute } from './routes/routeMeta.js';
 
 // Rate limits are off in tests by default; the limiter test turns them on explicitly.
-export function createApp({ enableRateLimits = env.NODE_ENV !== 'test' } = {}) {
+export function createApp({
+  enableRateLimits = env.NODE_ENV !== 'test',
+  publicFormLimits = {},
+} = {}) {
   const app = express();
 
   // Number of proxy hops in front of the API; needed for correct req.ip (rate limiting).
@@ -29,7 +36,14 @@ export function createApp({ enableRateLimits = env.NODE_ENV !== 'test' } = {}) {
   app.use(createGlobalLimiter({ enabled: enableRateLimits }));
   app.use(
     '/api/v1',
-    createApiRouter({ authLimiter: createAuthLimiter({ enabled: enableRateLimits }) }),
+    createApiRouter({
+      authLimiter: createAuthLimiter({ enabled: enableRateLimits }),
+      publicLimiters: createPublicFormLimiters({
+        enabled: enableRateLimits,
+        perIpPerHour: env.PUBLIC_FORM_RATE_PER_HOUR,
+        ...publicFormLimits,
+      }),
+    }),
   );
 
   app.use(notFound);

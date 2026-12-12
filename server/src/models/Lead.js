@@ -31,6 +31,8 @@ export const ACTIVITY_TYPES = [
   'follow_up_cleared',
 ];
 
+export const TIMELINES = ['immediate', 'within_3_months', 'later', 'unknown'];
+
 export const MAX_NOTES = 200;
 export const MAX_NOTE_TEXT = 1000;
 export const MAX_TAGS = 10;
@@ -104,6 +106,17 @@ const leadSchema = new mongoose.Schema(
       isDemo: { type: Boolean, default: false },
     },
     message: { type: String, default: '', maxlength: MAX_MESSAGE },
+    // What the visitor chose on the public form (only when the business asks). Not AI output.
+    formAnswers: {
+      type: new mongoose.Schema(
+        {
+          budget: { type: String, trim: true, maxlength: 40 },
+          timeline: { type: String, enum: TIMELINES },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
     language: { type: String, enum: LANGUAGES },
     consent: {
       given: { type: Boolean },

@@ -4,6 +4,8 @@ const STATUS_BY_CODE = {
   FORBIDDEN: 403,
   // Logged in, but must set a new password before using anything else (see accountGate).
   PASSWORD_CHANGE_REQUIRED: 403,
+  // The public form's render token is too old: the page fetches a fresh one and retries.
+  FORM_EXPIRED: 400,
   NOT_FOUND: 404,
   CONFLICT: 409,
   INVALID_TRANSITION: 409,

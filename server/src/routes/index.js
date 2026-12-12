@@ -1,12 +1,14 @@
 import { Router } from 'express';
 import { createAuthRouter } from './authRoutes.js';
 import { createBusinessRouter } from './businessRoutes.js';
+import { createPublicRouter } from './publicRoutes.js';
 import { createUserRouter } from './userRoutes.js';
 
-export function createApiRouter({ authLimiter }) {
+export function createApiRouter({ authLimiter, publicLimiters }) {
   const router = Router();
   router.use('/auth', authLimiter, createAuthRouter());
   router.use('/businesses', createBusinessRouter());
+  router.use('/public', createPublicRouter({ publicLimiters }));
   router.use('/users', createUserRouter());
   return router;
 }
