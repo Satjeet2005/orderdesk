@@ -1,0 +1,20 @@
+const STATUS_BY_CODE = {
+  VALIDATION_ERROR: 400,
+  UNAUTHENTICATED: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  CONFLICT: 409,
+  INVALID_TRANSITION: 409,
+  RATE_LIMITED: 429,
+  INTERNAL: 500,
+};
+
+export class AppError extends Error {
+  constructor(code, message, details) {
+    super(message);
+    this.name = 'AppError';
+    this.code = code;
+    this.status = STATUS_BY_CODE[code] ?? 500;
+    this.details = details;
+  }
+}

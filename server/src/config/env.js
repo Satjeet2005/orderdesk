@@ -1,0 +1,26 @@
+import { z } from 'zod';
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(4000),
+  MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
+  CLIENT_ORIGIN: z.string().url().default('http://localhost:5173'),
+  JWT_ACCESS_SECRET: z.string().min(16, 'JWT_ACCESS_SECRET must be at least 16 characters'),
+  JWT_REFRESH_SECRET: z.string().min(16, 'JWT_REFRESH_SECRET must be at least 16 characters'),
+  ACCESS_TOKEN_TTL: z.string().min(1).default('15m'),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+});
+
+// Pure function so tests can validate arbitrary env objects.
+export function parseEnv(source) {
+  const result = schema.safeParse(source);
+  if (!result.success) {
+    const lines = result.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`);
+    throw new Error(`Invalid environment configuration:\n${lines.join('\n')}`);
+  }
+  return Object.freeze(result.data);
+}
+
+// The only place in the codebase allowed to read process.env.
+export const env = parseEnv(process.env);
