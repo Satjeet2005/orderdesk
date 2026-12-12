@@ -14,8 +14,9 @@ import { defaultRouteForRole, getSafeRedirect } from '../features/auth/redirect'
 import { registerSchema, type RegisterValues } from '../features/auth/schemas';
 import { useAuth } from '../features/auth/useAuth';
 import { useToast } from '../features/toast/useToast';
+import { APP_NAME } from '../lib/constants';
 
-const FIELDS = ['name', 'email', 'password'] as const;
+const FIELDS = ['name', 'agencyName', 'email', 'password'] as const;
 
 export function RegisterPage() {
   const { user, isLoading, register: registerAccount } = useAuth();
@@ -32,7 +33,7 @@ export function RegisterPage() {
     formState: { errors, isSubmitting },
   } = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { name: '', email: '', password: '' },
+    defaultValues: { name: '', agencyName: '', email: '', password: '' },
   });
 
   const from = (location.state as { from?: unknown } | null)?.from;
@@ -44,8 +45,8 @@ export function RegisterPage() {
     singleFlight(async () => {
       setFormError(null);
       try {
-        const created = await registerAccount(values.name, values.email, values.password);
-        showToast(`Account created. Welcome to OrderDesk, ${created.name}!`, 'success');
+        const created = await registerAccount(values);
+        showToast(`Agency created. Welcome to ${APP_NAME}, ${created.name}!`, 'success');
         navigate(getSafeRedirect(from, defaultRouteForRole(created.role)), { replace: true });
       } catch (err) {
         const apiError = getApiError(err);
@@ -80,15 +81,21 @@ export function RegisterPage() {
 
   return (
     <section className="mx-auto max-w-md">
-      <h1 className="text-2xl font-semibold">Create an account</h1>
+      <h1 className="text-2xl font-semibold">Create your agency account</h1>
 
       <form onSubmit={onSubmit} noValidate className="mt-4 space-y-4">
         {formError && <FormAlert message={formError} />}
         <TextField
-          label="Name"
+          label="Your name"
           autoComplete="name"
           error={errors.name?.message}
           {...register('name')}
+        />
+        <TextField
+          label="Agency name"
+          autoComplete="organization"
+          error={errors.agencyName?.message}
+          {...register('agencyName')}
         />
         <TextField
           label="Email"
@@ -105,7 +112,7 @@ export function RegisterPage() {
           {...register('password')}
         />
         <SubmitButton pending={isSubmitting} pendingLabel="Creating account…">
-          Create account
+          Create agency account
         </SubmitButton>
       </form>
 

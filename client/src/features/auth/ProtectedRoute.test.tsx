@@ -6,10 +6,26 @@ import type { Role, User } from '../../types/api';
 import { AuthContext, type AuthContextValue } from './AuthContext';
 import { ProtectedRoute } from './ProtectedRoute';
 
-const makeUser = (role: Role): User => ({ id: '1', name: 'Test', email: 't@example.com', role });
+const makeUser = (role: Role, mustChangePassword = false): User => ({
+  id: '1',
+  name: 'Test',
+  email: 't@example.com',
+  role,
+  agencyId: 'a1',
+  businessId: role === 'agency_admin' ? null : 'b1',
+  mustChangePassword,
+  isDemoAccount: false,
+});
 
 function authValue(user: User | null, isLoading = false): AuthContextValue {
-  return { user, isLoading, login: vi.fn(), register: vi.fn(), logout: vi.fn() };
+  return {
+    user,
+    isLoading,
+    login: vi.fn(),
+    register: vi.fn(),
+    changePassword: vi.fn(),
+    logout: vi.fn(),
+  };
 }
 
 // Shows where a redirect to /login came from.
@@ -25,6 +41,7 @@ function renderAt(path: string, auth: AuthContextValue, element: ReactNode) {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/login" element={<LoginProbe />} />
+          <Route path="/change-password" element={<p>change password page</p>} />
           <Route path="/secret" element={element} />
         </Routes>
       </MemoryRouter>
@@ -61,8 +78,8 @@ describe('ProtectedRoute', () => {
   it('denies a logged-in user whose role is not allowed (no redirect, no content)', () => {
     renderAt(
       '/secret',
-      authValue(makeUser('staff')),
-      <ProtectedRoute allowedRoles={['customer']}>
+      authValue(makeUser('business_staff')),
+      <ProtectedRoute allowedRoles={['agency_admin']}>
         <p>secret content</p>
       </ProtectedRoute>,
     );
@@ -74,8 +91,8 @@ describe('ProtectedRoute', () => {
   it('renders the page for an allowed role', () => {
     renderAt(
       '/secret',
-      authValue(makeUser('customer')),
-      <ProtectedRoute allowedRoles={['customer']}>
+      authValue(makeUser('agency_admin')),
+      <ProtectedRoute allowedRoles={['agency_admin']}>
         <p>secret content</p>
       </ProtectedRoute>,
     );
@@ -85,7 +102,7 @@ describe('ProtectedRoute', () => {
   it('allows any logged-in user when no roles are given, and any of several listed roles', () => {
     const { unmount } = renderAt(
       '/secret',
-      authValue(makeUser('owner')),
+      authValue(makeUser('business_owner')),
       <ProtectedRoute>
         <p>secret content</p>
       </ProtectedRoute>,
@@ -95,8 +112,8 @@ describe('ProtectedRoute', () => {
 
     renderAt(
       '/secret',
-      authValue(makeUser('staff')),
-      <ProtectedRoute allowedRoles={['staff', 'owner']}>
+      authValue(makeUser('business_staff')),
+      <ProtectedRoute allowedRoles={['business_staff', 'business_owner']}>
         <p>secret content</p>
       </ProtectedRoute>,
     );
@@ -105,10 +122,10 @@ describe('ProtectedRoute', () => {
 
   it('works as a layout route that renders nested routes', () => {
     render(
-      <AuthContext.Provider value={authValue(makeUser('customer'))}>
+      <AuthContext.Provider value={authValue(makeUser('agency_admin'))}>
         <MemoryRouter initialEntries={['/app/today']}>
           <Routes>
-            <Route element={<ProtectedRoute allowedRoles={['customer']} />}>
+            <Route element={<ProtectedRoute allowedRoles={['agency_admin']} />}>
               <Route path="/app/today" element={<p>today page</p>} />
             </Route>
           </Routes>
@@ -116,5 +133,28 @@ describe('ProtectedRoute', () => {
       </AuthContext.Provider>,
     );
     expect(screen.getByText('today page')).toBeInTheDocument();
+  });
+
+  it('sends a user with a temporary password to /change-password instead of the page', () => {
+    renderAt(
+      '/secret',
+      authValue(makeUser('business_owner', true)),
+      <ProtectedRoute>
+        <p>secret content</p>
+      </ProtectedRoute>,
+    );
+    expect(screen.getByText('change password page')).toBeInTheDocument();
+    expect(screen.queryByText('secret content')).not.toBeInTheDocument();
+  });
+
+  it('lets the change-password page itself render in that state', () => {
+    renderAt(
+      '/secret',
+      authValue(makeUser('business_owner', true)),
+      <ProtectedRoute allowPasswordChangePending>
+        <p>secret content</p>
+      </ProtectedRoute>,
+    );
+    expect(screen.getByText('secret content')).toBeInTheDocument();
   });
 });

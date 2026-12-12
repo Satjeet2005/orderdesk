@@ -8,7 +8,16 @@ import { installFakeApi, type FakeHandler } from '../test/fakeApi';
 import { renderAuthPages } from '../test/renderAuthPages';
 import type { User } from '../types/api';
 
-const created: User = { id: 'u9', name: 'Asha Rao', email: 'asha@example.com', role: 'customer' };
+const created: User = {
+  id: 'u9',
+  name: 'Asha Rao',
+  email: 'asha@example.com',
+  role: 'agency_admin',
+  agencyId: 'a9',
+  businessId: null,
+  mustChangePassword: false,
+  isDemoAccount: false,
+};
 const errorBody = (code: string, message: string, details?: unknown) => ({
   error: { code, message, details },
 });
@@ -30,14 +39,15 @@ async function setup(
   const api = installFakeApi({ 'POST /auth/refresh': () => unauthorized, ...handlers });
   const user = userEvent.setup();
   renderAuthPages(entry);
-  await screen.findByRole('heading', { name: 'Create an account' });
+  await screen.findByRole('heading', { name: 'Create your agency account' });
   return { api, user };
 }
 
-const name = () => screen.getByLabelText('Name');
+const name = () => screen.getByLabelText('Your name');
+const agency = () => screen.getByLabelText('Agency name');
 const email = () => screen.getByLabelText('Email');
 const password = () => screen.getByLabelText('Password');
-const submit = () => screen.getByRole('button', { name: /^create account$/i });
+const submit = () => screen.getByRole('button', { name: /^create agency account$/i });
 const toastRegion = () => screen.getByRole('status');
 
 async function fillAndSubmit(
@@ -45,8 +55,10 @@ async function fillAndSubmit(
   n = 'Asha Rao',
   e = 'asha@example.com',
   p = 'Passw0rd123',
+  a = 'Rao Marketing',
 ) {
   await user.type(name(), n);
+  await user.type(agency(), a);
   await user.type(email(), e);
   await user.type(password(), p);
   await user.click(submit());
@@ -56,6 +68,7 @@ describe('RegisterPage: structure and accessibility', () => {
   it('has labelled fields with the right autocomplete values and a linked password hint', async () => {
     await setup();
     expect(name()).toHaveAttribute('autocomplete', 'name');
+    expect(agency()).toHaveAttribute('autocomplete', 'organization');
     expect(email()).toHaveAttribute('autocomplete', 'email');
     expect(password()).toHaveAttribute('autocomplete', 'new-password');
     const describedBy = password().getAttribute('aria-describedby')!;
@@ -67,8 +80,8 @@ describe('RegisterPage: validation', () => {
   it('blocks an empty submit, flags every field, and focuses the first invalid one', async () => {
     const { api, user } = await setup();
     await user.click(submit());
-    expect(api.count('POST /auth/register')).toBe(0);
-    for (const field of [name(), email(), password()]) {
+    expect(api.count('POST /auth/register-agency')).toBe(0);
+    for (const field of [name(), agency(), email(), password()]) {
       expect(field).toHaveAttribute('aria-invalid', 'true');
     }
     expect(name()).toHaveFocus();
@@ -77,6 +90,7 @@ describe('RegisterPage: validation', () => {
   it('validates the name length', async () => {
     const { user } = await setup();
     await user.type(name(), 'A');
+    await user.type(agency(), 'Rao Marketing');
     await user.type(email(), 'asha@example.com');
     await user.type(password(), 'Passw0rd123');
     await user.click(submit());
@@ -96,7 +110,7 @@ describe('RegisterPage: validation', () => {
     expect(password()).toHaveFocus();
     // The error AND the hint are both linked to the input.
     expect(password().getAttribute('aria-describedby')!.split(' ')).toHaveLength(2);
-    expect(api.count('POST /auth/register')).toBe(0);
+    expect(api.count('POST /auth/register-agency')).toBe(0);
   });
 
   it('rejects a bad email', async () => {
@@ -108,32 +122,35 @@ describe('RegisterPage: validation', () => {
 });
 
 describe('RegisterPage: submitting', () => {
-  it('sends name, trimmed+lowercased email and password (and nothing else, never a role)', async () => {
+  it('sends name, agencyName, trimmed+lowercased email and password (never a role or ids)', async () => {
     let body: unknown;
     const { user } = await setup('/register', {
-      'POST /auth/register': (config) => {
+      'POST /auth/register-agency': (config) => {
         body = JSON.parse(config.data as string);
         return registerOk(config);
       },
     });
     await fillAndSubmit(user, '  Asha Rao ', ' Asha@Example.COM ', 'Passw0rd123');
     await screen.findByTestId('landed');
-    expect(body).toEqual({ name: 'Asha Rao', email: 'asha@example.com', password: 'Passw0rd123' });
+    expect(body).toEqual({
+      name: 'Asha Rao',
+      agencyName: 'Rao Marketing',
+      email: 'asha@example.com',
+      password: 'Passw0rd123',
+    });
   });
 
-  it('on success: toast, and customers land on /menu', async () => {
-    const { user } = await setup('/register', { 'POST /auth/register': registerOk });
+  it('on success: toast, and the new admin lands on /app/agency', async () => {
+    const { user } = await setup('/register', { 'POST /auth/register-agency': registerOk });
     await fillAndSubmit(user);
-    expect(await screen.findByTestId('landed')).toHaveTextContent(/^\/menu$/);
-    expect(toastRegion()).toHaveTextContent(
-      'Success: Account created. Welcome to OrderDesk, Asha Rao!',
-    );
+    expect(await screen.findByTestId('landed')).toHaveTextContent(/^\/app\/agency$/);
+    expect(toastRegion()).toHaveTextContent('Success: Agency created. Welcome to Jawab, Asha Rao!');
   });
 
   it('goes to the return-to location, but ignores an unsafe one', async () => {
     const good = await setup(
       { pathname: '/register', state: { from: { pathname: '/app/today', search: '', hash: '' } } },
-      { 'POST /auth/register': registerOk },
+      { 'POST /auth/register-agency': registerOk },
     );
     await fillAndSubmit(good.user);
     expect(await screen.findByTestId('landed')).toHaveTextContent(/^\/app\/today$/);
@@ -142,17 +159,17 @@ describe('RegisterPage: submitting', () => {
   it('ignores an unsafe return-to', async () => {
     const { user } = await setup(
       { pathname: '/register', state: { from: { pathname: '//evil.com', search: '', hash: '' } } },
-      { 'POST /auth/register': registerOk },
+      { 'POST /auth/register-agency': registerOk },
     );
     await fillAndSubmit(user);
-    expect(await screen.findByTestId('landed')).toHaveTextContent(/^\/menu$/);
+    expect(await screen.findByTestId('landed')).toHaveTextContent(/^\/app\/agency$/);
   });
 
   it('disables the button and shows progress while pending', async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => (release = resolve));
     const { api, user } = await setup('/register', {
-      'POST /auth/register': async (config) => {
+      'POST /auth/register-agency': async (config) => {
         await gate;
         return registerOk(config);
       },
@@ -164,14 +181,14 @@ describe('RegisterPage: submitting', () => {
     await user.click(busy);
     release();
     await screen.findByTestId('landed');
-    expect(api.count('POST /auth/register')).toBe(1);
+    expect(api.count('POST /auth/register-agency')).toBe(1);
   });
 });
 
 describe('RegisterPage: server errors', () => {
   it('409 is mapped to the email field (error, aria-invalid, focus)', async () => {
     const { user } = await setup('/register', {
-      'POST /auth/register': () => ({
+      'POST /auth/register-agency': () => ({
         status: 409,
         data: errorBody('CONFLICT', 'Email already registered'),
       }),
@@ -183,12 +200,13 @@ describe('RegisterPage: server errors', () => {
     expect(email()).toHaveFocus();
     expect(name()).toHaveAttribute('aria-invalid', 'false');
     expect(password()).toHaveAttribute('aria-invalid', 'false');
+    expect(agency()).toHaveAttribute('aria-invalid', 'false');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('server validation details are mapped to their fields', async () => {
     const { user } = await setup('/register', {
-      'POST /auth/register': () => ({
+      'POST /auth/register-agency': () => ({
         status: 400,
         data: errorBody('VALIDATION_ERROR', 'Request validation failed', [
           { path: 'body.name', message: 'Name is not allowed' },
@@ -207,7 +225,7 @@ describe('RegisterPage: server errors', () => {
 
   it('details for unknown fields fall back to a form-level alert', async () => {
     const { user } = await setup('/register', {
-      'POST /auth/register': () => ({
+      'POST /auth/register-agency': () => ({
         status: 400,
         data: errorBody('VALIDATION_ERROR', 'Request validation failed', [
           { path: 'body', message: 'Something odd was rejected' },
@@ -220,7 +238,7 @@ describe('RegisterPage: server errors', () => {
 
   it('5xx and network errors show a toast', async () => {
     const server = await setup('/register', {
-      'POST /auth/register': () => ({
+      'POST /auth/register-agency': () => ({
         status: 503,
         data: errorBody('INTERNAL', 'Service unavailable'),
       }),
@@ -232,7 +250,7 @@ describe('RegisterPage: server errors', () => {
 
   it('a network failure shows a toast', async () => {
     const { user } = await setup('/register', {
-      'POST /auth/register': () => {
+      'POST /auth/register-agency': () => {
         throw new AxiosError('Network Error', 'ERR_NETWORK');
       },
     });
@@ -248,7 +266,7 @@ describe('RegisterPage: already logged in', () => {
       'GET /auth/me': () => ({ status: 200, data: { user: created } }),
     });
     renderAuthPages('/register');
-    expect(await screen.findByTestId('landed')).toHaveTextContent(/^\/menu$/);
-    expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('landed')).toHaveTextContent(/^\/app\/agency$/);
+    expect(screen.queryByLabelText('Your name')).not.toBeInTheDocument();
   });
 });

@@ -12,7 +12,16 @@ import { AuthProvider } from './AuthProvider';
 import { resetSessionRestore } from './session';
 import { useAuth } from './useAuth';
 
-const demo: User = { id: 'u1', name: 'Demo Customer', email: 'c@orderdesk.demo', role: 'customer' };
+const demo: User = {
+  id: 'u1',
+  name: 'Demo Owner',
+  email: 'owner@jawab.demo',
+  role: 'business_owner',
+  agencyId: 'a1',
+  businessId: 'b1',
+  mustChangePassword: false,
+  isDemoAccount: true,
+};
 const unauthorized = { status: 401, data: { error: { code: 'UNAUTHENTICATED', message: 'no' } } };
 
 function Probe() {
@@ -25,7 +34,7 @@ function Probe() {
         {isLoading ? 'loading' : user ? `user:${user.email}` : 'guest'} at {location.pathname}
         {from ? ` from ${from}` : ''}
       </p>
-      <button onClick={() => void login('c@orderdesk.demo', 'Demo@1234')}>login</button>
+      <button onClick={() => void login('owner@jawab.demo', 'Demo@1234')}>login</button>
       <button onClick={() => void logout()}>logout</button>
     </div>
   );
@@ -60,7 +69,7 @@ describe('AuthProvider: session restore on start', () => {
 
     expect(screen.getByTestId('state')).toHaveTextContent('loading');
     await waitFor(() =>
-      expect(screen.getByTestId('state')).toHaveTextContent('user:c@orderdesk.demo'),
+      expect(screen.getByTestId('state')).toHaveTextContent('user:owner@jawab.demo'),
     );
     expect(api.count('POST /auth/refresh')).toBe(1);
     expect(api.count('GET /auth/me')).toBe(1);
@@ -92,7 +101,7 @@ describe('AuthProvider: login, logout and expiry', () => {
 
     await user.click(screen.getByText('login'));
     await waitFor(() =>
-      expect(screen.getByTestId('state')).toHaveTextContent('user:c@orderdesk.demo'),
+      expect(screen.getByTestId('state')).toHaveTextContent('user:owner@jawab.demo'),
     );
     expect(getAccessToken()).toBe('login-token');
 

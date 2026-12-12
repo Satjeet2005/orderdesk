@@ -8,7 +8,7 @@ let restorePromise: Promise<User | null> | null = null;
 // One silent attempt to restore the session from the refresh cookie when the app starts.
 // Cached at module level so React StrictMode's double-run of effects (dev only) shares one
 // attempt instead of refreshing twice. A failure just means "not logged in": it is not an
-// error and does not redirect (guests may browse the menu).
+// error and does not redirect.
 export function restoreSession(): Promise<User | null> {
   restorePromise ??= (async () => {
     try {

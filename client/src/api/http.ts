@@ -1,5 +1,6 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { clearAccessToken, getAccessToken, setAccessToken } from '../lib/tokenStore';
+import type { ApiErrorBody } from '../types/api';
 
 declare module 'axios' {
   interface AxiosRequestConfig {
@@ -61,7 +62,25 @@ function reportSessionExpired(failedRefresh: Promise<string>): void {
   sessionExpiredHandler?.();
 }
 
-http.interceptors.response.use(undefined, async (error: AxiosError) => {
+// --- Password change required ------------------------------------------------------------
+// The API answers 403 PASSWORD_CHANGE_REQUIRED to every call except me / change-password while
+// a temporary password is still in use. AuthProvider registers a handler that sends the user to
+// the change-password page, whichever request happened to notice first.
+let passwordChangeRequiredHandler: (() => void) | null = null;
+
+export function setPasswordChangeRequiredHandler(handler: (() => void) | null): void {
+  passwordChangeRequiredHandler = handler;
+}
+
+http.interceptors.response.use(undefined, async (error: AxiosError<ApiErrorBody>) => {
+  if (
+    error.response?.status === 403 &&
+    error.response.data?.error?.code === 'PASSWORD_CHANGE_REQUIRED'
+  ) {
+    passwordChangeRequiredHandler?.();
+    throw error;
+  }
+
   const original = error.config as InternalAxiosRequestConfig | undefined;
   const isUnauthorized = error.response?.status === 401;
 

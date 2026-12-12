@@ -4,8 +4,9 @@ import { http } from './http';
 // Auth endpoints never trigger refresh-and-retry: a 401 here is a real answer.
 const noRefresh = { skipAuthRefresh: true } as const;
 
-export interface RegisterInput {
+export interface RegisterAgencyInput {
   name: string;
+  agencyName: string;
   email: string;
   password: string;
 }
@@ -15,13 +16,24 @@ export interface LoginInput {
   password: string;
 }
 
-export async function register(input: RegisterInput): Promise<AuthResponse> {
-  const { data } = await http.post<AuthResponse>('/auth/register', input, noRefresh);
+export async function registerAgency(input: RegisterAgencyInput): Promise<AuthResponse> {
+  const { data } = await http.post<AuthResponse>('/auth/register-agency', input, noRefresh);
   return data;
 }
 
 export async function login(input: LoginInput): Promise<AuthResponse> {
   const { data } = await http.post<AuthResponse>('/auth/login', input, noRefresh);
+  return data;
+}
+
+export interface ChangePasswordInput {
+  currentPassword: string;
+  newPassword: string;
+}
+
+// Not "noRefresh": a stale access token should refresh and retry like any logged-in call.
+export async function changePassword(input: ChangePasswordInput): Promise<AuthResponse> {
+  const { data } = await http.post<AuthResponse>('/auth/change-password', input);
   return data;
 }
 

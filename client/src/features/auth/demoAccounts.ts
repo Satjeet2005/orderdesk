@@ -2,9 +2,9 @@
 export const DEMO_PASSWORD = 'Demo@1234';
 
 export const DEMO_ACCOUNTS = [
-  { role: 'customer', label: 'Customer', email: 'customer@orderdesk.demo' },
-  { role: 'staff', label: 'Staff', email: 'staff@orderdesk.demo' },
-  { role: 'owner', label: 'Owner', email: 'owner@orderdesk.demo' },
+  { role: 'agency_admin', label: 'Admin', email: 'admin@jawab.demo' },
+  { role: 'business_owner', label: 'Owner', email: 'owner@jawab.demo' },
+  { role: 'business_staff', label: 'Staff', email: 'staff@jawab.demo' },
 ] as const;
 
 export type DemoAccount = (typeof DEMO_ACCOUNTS)[number];

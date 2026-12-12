@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { loginSchema, registerSchema } from './schemas';
+import { changePasswordSchema, loginSchema, registerSchema } from './schemas';
 
 const messages = (result: { success: boolean; error?: { issues: { message: string }[] } }) =>
   result.error?.issues.map((i) => i.message) ?? [];
 
 describe('registerSchema (mirrors the server)', () => {
-  const valid = { name: 'Asha Rao', email: 'asha@example.com', password: 'Passw0rd123' };
+  const valid = {
+    name: 'Asha Rao',
+    agencyName: 'Rao Marketing',
+    email: 'asha@example.com',
+    password: 'Passw0rd123',
+  };
 
   it('accepts a valid registration', () => {
     expect(registerSchema.safeParse(valid).success).toBe(true);
@@ -55,5 +60,45 @@ describe('loginSchema', () => {
     expect(loginSchema.safeParse({ email: '', password: 'x' }).success).toBe(false);
     expect(loginSchema.safeParse({ email: 'a@b.co', password: '' }).success).toBe(false);
     expect(loginSchema.parse({ email: ' A@B.co ', password: 'x' }).email).toBe('a@b.co');
+  });
+});
+
+describe('registerSchema: agency name', () => {
+  const valid = {
+    name: 'Asha Rao',
+    agencyName: 'Rao Marketing',
+    email: 'asha@example.com',
+    password: 'Passw0rd123',
+  };
+
+  it('is required and limited to 2 to 80 characters (trimmed)', () => {
+    expect(registerSchema.safeParse({ ...valid, agencyName: '' }).success).toBe(false);
+    expect(registerSchema.safeParse({ ...valid, agencyName: ' A ' }).success).toBe(false);
+    expect(registerSchema.safeParse({ ...valid, agencyName: 'a'.repeat(80) }).success).toBe(true);
+    expect(registerSchema.safeParse({ ...valid, agencyName: 'a'.repeat(81) }).success).toBe(false);
+  });
+});
+
+describe('changePasswordSchema', () => {
+  const valid = { currentPassword: 'Temp-pass-123', newPassword: 'Passw0rd123' };
+
+  it('accepts a valid change', () => {
+    expect(changePasswordSchema.safeParse(valid).success).toBe(true);
+  });
+
+  it('requires the current password and applies the registration rules to the new one', () => {
+    expect(changePasswordSchema.safeParse({ ...valid, currentPassword: '' }).success).toBe(false);
+    for (const newPassword of ['short1', 'abcdefgh', '12345678']) {
+      expect(changePasswordSchema.safeParse({ ...valid, newPassword }).success).toBe(false);
+    }
+  });
+
+  it('rejects a new password equal to the current one, on the newPassword field', () => {
+    const result = changePasswordSchema.safeParse({
+      currentPassword: 'Passw0rd123',
+      newPassword: 'Passw0rd123',
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['newPassword']);
   });
 });

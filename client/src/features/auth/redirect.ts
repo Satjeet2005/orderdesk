@@ -2,7 +2,7 @@ import type { Role } from '../../types/api';
 
 // Where each role lands after logging in when there is no (valid) return-to location.
 export function defaultRouteForRole(role: Role): string {
-  return role === 'customer' ? '/menu' : '/';
+  return role === 'agency_admin' ? '/app/agency' : '/app/inbox';
 }
 
 const SAME_ORIGIN_BASE = 'http://app.invalid';
@@ -45,7 +45,7 @@ export function getSafeRedirect(from: unknown, fallback: string): string {
 
   // Never send a freshly logged-in user back to the login or register page.
   const path = candidate.split(/[?#]/)[0];
-  if (path === '/login' || path === '/register') return fallback;
+  if (path === '/login' || path === '/register' || path === '/change-password') return fallback;
 
   return candidate;
 }

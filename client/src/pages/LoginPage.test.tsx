@@ -8,18 +8,27 @@ import { installFakeApi, type FakeHandler } from '../test/fakeApi';
 import { renderAuthPages } from '../test/renderAuthPages';
 import type { Role, User } from '../types/api';
 
-const makeUser = (role: Role = 'customer'): User => ({
+const EMAIL: Record<Role, string> = {
+  agency_admin: 'admin@jawab.demo',
+  business_owner: 'owner@jawab.demo',
+  business_staff: 'staff@jawab.demo',
+};
+const makeUser = (role: Role = 'business_owner'): User => ({
   id: 'u1',
   name: `Demo ${role}`,
-  email: `${role}@orderdesk.demo`,
+  email: EMAIL[role],
   role,
+  agencyId: 'a1',
+  businessId: role === 'agency_admin' ? null : 'b1',
+  mustChangePassword: false,
+  isDemoAccount: true,
 });
 const errorBody = (code: string, message: string, details?: unknown) => ({
   error: { code, message, details },
 });
 const unauthorized = { status: 401, data: errorBody('UNAUTHENTICATED', 'no session') };
 const loginOk =
-  (role: Role = 'customer'): FakeHandler =>
+  (role: Role = 'business_owner'): FakeHandler =>
   () => ({
     status: 200,
     data: { user: makeUser(role), accessToken: 'tok' },
@@ -254,14 +263,14 @@ describe('LoginPage: submitting', () => {
     const { user } = await setup('/login', { 'POST /auth/login': loginOk() });
     await fillAndSubmit(user);
     await screen.findByTestId('landed');
-    expect(toastRegion()).toHaveTextContent('Success: Welcome back, Demo customer.');
+    expect(toastRegion()).toHaveTextContent('Success: Welcome back, Demo business_owner.');
   });
 });
 
 describe('LoginPage: demo accounts', () => {
   it('shows the three demo accounts and says the password is demo-only', async () => {
     await setup();
-    for (const role of ['customer', 'staff', 'owner']) {
+    for (const role of ['admin', 'owner', 'staff']) {
       expect(screen.getByRole('button', { name: `Fill ${role} account` })).toBeInTheDocument();
     }
     expect(screen.getByText('Demo@1234')).toBeInTheDocument();
@@ -269,9 +278,9 @@ describe('LoginPage: demo accounts', () => {
   });
 
   it.each([
-    ['customer', 'customer@orderdesk.demo'],
-    ['staff', 'staff@orderdesk.demo'],
-    ['owner', 'owner@orderdesk.demo'],
+    ['admin', 'admin@jawab.demo'],
+    ['owner', 'owner@jawab.demo'],
+    ['staff', 'staff@jawab.demo'],
   ])('the %s button only FILLS the form and does not log in', async (role, expectedEmail) => {
     const { api, user } = await setup();
     await user.click(screen.getByRole('button', { name: `Fill ${role} account` }));
@@ -289,13 +298,13 @@ describe('LoginPage: demo accounts', () => {
     const { user } = await setup('/login', {
       'POST /auth/login': (config) => {
         body = JSON.parse(config.data as string);
-        return loginOk('staff')(config);
+        return loginOk('business_staff')(config);
       },
     });
     await user.click(screen.getByRole('button', { name: 'Fill staff account' }));
     await user.click(submit());
     await screen.findByTestId('landed');
-    expect(body).toEqual({ email: 'staff@orderdesk.demo', password: 'Demo@1234' });
+    expect(body).toEqual({ email: 'staff@jawab.demo', password: 'Demo@1234' });
   });
 });
 
@@ -312,9 +321,9 @@ describe('LoginPage: redirects', () => {
   });
 
   it.each([
-    ['customer', '/menu'],
-    ['staff', '/'],
-    ['owner', '/'],
+    ['agency_admin', '/app/agency'],
+    ['business_owner', '/app/inbox'],
+    ['business_staff', '/app/inbox'],
   ] as [Role, string][])('with no return-to, %s lands on %s', async (role, expected) => {
     const { user } = await setup('/login', { 'POST /auth/login': loginOk(role) });
     await fillAndSubmit(user);
@@ -324,38 +333,38 @@ describe('LoginPage: redirects', () => {
   it.each([['//evil.com'], ['https://evil.com'], ['/\\evil.com'], ['javascript:alert(1)']])(
     'ignores the unsafe return-to %s and uses the role default',
     async (unsafe) => {
-      const { user } = await setup(from(unsafe), { 'POST /auth/login': loginOk('customer') });
+      const { user } = await setup(from(unsafe), { 'POST /auth/login': loginOk('business_owner') });
       await fillAndSubmit(user);
-      expect(await screen.findByTestId('landed')).toHaveTextContent(/^\/menu$/);
+      expect(await screen.findByTestId('landed')).toHaveTextContent(/^\/app\/inbox$/);
     },
   );
 
   it('redirects an already logged-in user away from /login (to the return-to, or the role default)', async () => {
     const restored = {
       'POST /auth/refresh': () => ({ status: 200, data: { accessToken: 'tok' } }),
-      'GET /auth/me': () => ({ status: 200, data: { user: makeUser('customer') } }),
+      'GET /auth/me': () => ({ status: 200, data: { user: makeUser('business_owner') } }),
     };
     installFakeApi(restored);
     renderAuthPages('/login');
-    expect(await screen.findByTestId('landed')).toHaveTextContent(/^\/menu$/);
+    expect(await screen.findByTestId('landed')).toHaveTextContent(/^\/app\/inbox$/);
     expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
   });
 
   it('an already logged-in user with a return-to goes there', async () => {
     installFakeApi({
       'POST /auth/refresh': () => ({ status: 200, data: { accessToken: 'tok' } }),
-      'GET /auth/me': () => ({ status: 200, data: { user: makeUser('customer') } }),
+      'GET /auth/me': () => ({ status: 200, data: { user: makeUser('business_owner') } }),
     });
     renderAuthPages(from('/app/inbox'));
     expect(await screen.findByTestId('landed')).toHaveTextContent(/^\/app\/inbox$/);
   });
 
-  it('an already logged-in staff user lands on / (their default)', async () => {
+  it('an already logged-in admin lands on /app/agency (their default)', async () => {
     installFakeApi({
       'POST /auth/refresh': () => ({ status: 200, data: { accessToken: 'tok' } }),
-      'GET /auth/me': () => ({ status: 200, data: { user: makeUser('staff') } }),
+      'GET /auth/me': () => ({ status: 200, data: { user: makeUser('agency_admin') } }),
     });
     renderAuthPages('/login');
-    expect(await screen.findByTestId('landed')).toHaveTextContent(/^\/$/);
+    expect(await screen.findByTestId('landed')).toHaveTextContent(/^\/app\/agency$/);
   });
 });

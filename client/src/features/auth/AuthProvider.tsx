@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import * as authApi from '../../api/auth';
-import { setSessionExpiredHandler } from '../../api/http';
+import { setPasswordChangeRequiredHandler, setSessionExpiredHandler } from '../../api/http';
 import { clearAccessToken, setAccessToken } from '../../lib/tokenStore';
 import type { User } from '../../types/api';
 import { AuthContext, type AuthContextValue } from './AuthContext';
@@ -45,6 +45,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setSessionExpiredHandler(null);
   }, [navigate, queryClient]);
 
+  // The API told us a temporary password is still in use: mark the user and go to the change
+  // page (remembering where they were), unless they are already there.
+  useEffect(() => {
+    setPasswordChangeRequiredHandler(() => {
+      setUser((current) =>
+        current && !current.mustChangePassword ? { ...current, mustChangePassword: true } : current,
+      );
+      if (locationRef.current.pathname === '/change-password') return;
+      navigate('/change-password', { replace: true, state: { from: locationRef.current } });
+    });
+    return () => setPasswordChangeRequiredHandler(null);
+  }, [navigate]);
+
   const startSession = useCallback(
     (result: { user: User; accessToken: string }) => {
       queryClient.clear(); // never show the previous account's cached data
@@ -62,8 +75,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const register = useCallback(
-    async (name: string, email: string, password: string) =>
-      startSession(await authApi.register({ name, email, password })),
+    async (input: authApi.RegisterAgencyInput) => startSession(await authApi.registerAgency(input)),
+    [startSession],
+  );
+
+  const changePassword = useCallback(
+    async (input: authApi.ChangePasswordInput) => startSession(await authApi.changePassword(input)),
     [startSession],
   );
 
@@ -80,8 +97,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [navigate, queryClient]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, isLoading, login, register, logout }),
-    [user, isLoading, login, register, logout],
+    () => ({ user, isLoading, login, register, changePassword, logout }),
+    [user, isLoading, login, register, changePassword, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

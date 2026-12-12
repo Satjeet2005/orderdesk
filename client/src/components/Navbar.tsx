@@ -1,27 +1,25 @@
 import { useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
+import { BUSINESS_PARAM, useSelectedBusiness } from '../features/app/useSelectedBusiness';
+import { BusinessSwitcher } from '../features/app/BusinessSwitcher';
+import { navLinksFor } from '../features/app/navigation';
 import { useAuth } from '../features/auth/useAuth';
 import { useToast } from '../features/toast/useToast';
-import type { Role } from '../types/api';
+import { APP_NAME } from '../lib/constants';
 
-interface NavItem {
-  to: string;
-  label: string;
-  /** Roles that see this link. Omit for everyone. */
-  roles?: Role[];
-}
-
-// Role-aware links arrive with the Jawab shell (Sprint 0, slice 0.7).
-const PRIMARY_LINKS: NavItem[] = [];
-
+// Active state is shown with weight and an underline as well as colour, and NavLink sets
+// aria-current="page", so nothing depends on colour alone.
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `block rounded px-3 py-2 text-sm font-medium ${
-    isActive ? 'bg-orange-100 text-orange-900' : 'text-gray-700 hover:bg-gray-100'
+    isActive
+      ? 'bg-orange-100 font-semibold text-orange-900 underline underline-offset-4'
+      : 'text-gray-700 hover:bg-gray-100'
   }`;
 
 export function Navbar() {
   const { user, isLoading, logout } = useAuth();
   const { showToast } = useToast();
+  const { businessId } = useSelectedBusiness();
   // The menu is "open" only for the path it was opened on, so it closes by itself on navigation.
   const [openAtPath, setOpenAtPath] = useState<string | null>(null);
   const { pathname } = useLocation();
@@ -39,7 +37,10 @@ export function Navbar() {
     }
   };
 
-  const links = PRIMARY_LINKS.filter((l) => user && l.roles?.includes(user.role));
+  const links = user ? navLinksFor(user.role) : [];
+  // Admins keep their chosen business as they move around (links stay shareable).
+  const withBusiness = (to: string) =>
+    user?.role === 'agency_admin' && businessId ? `${to}?${BUSINESS_PARAM}=${businessId}` : to;
 
   return (
     <header className="border-b border-gray-200 bg-white">
@@ -48,7 +49,7 @@ export function Navbar() {
         className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3"
       >
         <Link to="/" className="text-lg font-bold text-orange-700">
-          OrderDesk
+          {APP_NAME}
         </Link>
 
         <button
@@ -68,11 +69,16 @@ export function Navbar() {
         >
           {links.map((link) => (
             <li key={link.to}>
-              <NavLink to={link.to} className={linkClass}>
+              <NavLink to={withBusiness(link.to)} className={linkClass}>
                 {link.label}
               </NavLink>
             </li>
           ))}
+          {!isLoading && user?.role === 'agency_admin' && (
+            <li className="px-3 py-2">
+              <BusinessSwitcher />
+            </li>
+          )}
           {/* While the session is being restored, show neither guest nor user links. */}
           {!isLoading && !user && (
             <>
@@ -83,7 +89,7 @@ export function Navbar() {
               </li>
               <li>
                 <NavLink to="/register" className={linkClass}>
-                  Register
+                  Sign up
                 </NavLink>
               </li>
             </>
@@ -92,7 +98,7 @@ export function Navbar() {
             <>
               <li className="px-3 py-2 text-sm text-gray-600">
                 <span className="sr-only">Signed in as </span>
-                {user.name} ({user.role})
+                {user.name} ({user.role.replace('_', ' ')})
               </li>
               <li>
                 <button

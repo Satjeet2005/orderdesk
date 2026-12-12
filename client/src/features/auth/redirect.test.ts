@@ -58,7 +58,7 @@ describe('getSafeRedirect', () => {
   });
 
   it('never returns to /login or /register (no redirect loop)', () => {
-    for (const value of ['/login', '/register', '/login?x=1', '/register#a']) {
+    for (const value of ['/login', '/register', '/login?x=1', '/register#a', '/change-password']) {
       expect(getSafeRedirect(value, FALLBACK)).toBe(FALLBACK);
     }
     expect(getSafeRedirect('/login-help', FALLBACK)).toBe('/login-help');
@@ -66,9 +66,9 @@ describe('getSafeRedirect', () => {
 });
 
 describe('defaultRouteForRole', () => {
-  it('sends customers to the menu and staff/owner home (for now)', () => {
-    expect(defaultRouteForRole('customer')).toBe('/menu');
-    expect(defaultRouteForRole('staff')).toBe('/');
-    expect(defaultRouteForRole('owner')).toBe('/');
+  it('sends admins to the agency view and business users to the inbox', () => {
+    expect(defaultRouteForRole('agency_admin')).toBe('/app/agency');
+    expect(defaultRouteForRole('business_owner')).toBe('/app/inbox');
+    expect(defaultRouteForRole('business_staff')).toBe('/app/inbox');
   });
 });

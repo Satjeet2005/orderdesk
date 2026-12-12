@@ -1,12 +1,28 @@
 // Shapes returned by the API. All money is integer paise.
 
-export type Role = 'customer' | 'staff' | 'owner';
+export type Role = 'agency_admin' | 'business_owner' | 'business_staff';
 
 export interface User {
   id: string;
   name: string;
   email: string;
   role: Role;
+  agencyId: string;
+  /** null for agency admins. */
+  businessId: string | null;
+  /** True until the user replaces a temporary password. */
+  mustChangePassword: boolean;
+  isDemoAccount: boolean;
+}
+
+export interface BusinessSummary {
+  id: string;
+  name: string;
+  vertical: string;
+  city: string | null;
+  serviceAreas: string[];
+  isArchived: boolean;
+  createdAt: string;
 }
 
 export interface AuthResponse {
