@@ -152,3 +152,75 @@ describe('lead routes never echo or log submitted personal data', () => {
     expect(leaks(text)).toEqual([]);
   });
 });
+
+// Routes added after the first privacy scan: Today, the awaiting filter, allowedTransitions, the
+// team list and the three form-settings routes. Same method: distinctive values go in (valid and
+// invalid), and neither a response that should not echo them nor any log line may contain them.
+describe('slice 5-8 routes never echo or log personal data', () => {
+  it('today, awaiting filter, team and form settings: no personal data or form key in logs', async () => {
+    const { createUserWithRole } = await import('./helpers/auth.js');
+    const base = `/businesses/${w.a1._id}`;
+    await Lead.create({
+      agencyId: w.agencyA._id,
+      businessId: w.a1._id,
+      source: 'manual',
+      message: SECRETS.message,
+      contact: { name: SECRETS.name, phone: '+919876543299', email: SECRETS.email },
+    });
+    // a teammate whose email must never leave the server via the team list or a log line
+    await createUserWithRole('business_staff', {
+      agency: w.agencyA,
+      business: w.a1,
+      email: 'teammate.private@example.com',
+    });
+    const responses = [];
+    const send = async (...args) => responses.push(await api(...args));
+
+    await send('get', `${base}/leads/today`, w.staffA1);
+    await send('get', `${base}/leads?awaiting=true`, w.staffA1);
+    await send(
+      'get',
+      `${base}/leads?awaiting=true&q=${encodeURIComponent(SECRETS.email)}`,
+      w.ownerA1,
+    );
+    await send('get', `${base}/leads?awaiting=${encodeURIComponent(SECRETS.name)}`, w.ownerA1); // 400
+    await send('get', `${base}/leads/today?x=${encodeURIComponent(SECRETS.email)}`, w.ownerA1); // 400
+    await send('get', `${base}/team`, w.staffA1);
+    await send('get', `${base}/team?q=${encodeURIComponent(SECRETS.email)}`, w.staffA1);
+    const form = await api('get', `${base}/form`, w.ownerA1);
+    responses.push(form);
+    await send('patch', `${base}/form`, w.ownerA1, {
+      consentText: `${SECRETS.message} `.repeat(30), // over 400 characters
+    });
+    await send('patch', `${base}/form`, w.ownerA1, { [SECRETS.email]: SECRETS.name });
+    await send('patch', `${base}/form`, w.ownerA1, { askBudget: SECRETS.message });
+    await send('post', `${base}/form/rotate-key`, w.ownerA1, { confirmRotate: SECRETS.name });
+    await send('post', `${base}/form/rotate-key`, w.ownerA1, {});
+    const rotated = await api('post', `${base}/form/rotate-key`, w.ownerA1, {
+      confirmRotate: true,
+    });
+    responses.push(rotated);
+    expect(rotated.status).toBe(200);
+
+    const statuses = responses.map((r) => r.status);
+    expect(statuses.filter((c) => c === 400).length).toBeGreaterThanOrEqual(8);
+    // responses that are errors must not echo what was sent
+    for (const [i, res] of responses.entries()) {
+      if (res.status >= 400) {
+        expect(leaks(JSON.stringify(res.body)), `response #${i} (${res.status})`).toEqual([]);
+      }
+    }
+    // the team list carries names and roles but never an email
+    const team = responses[5];
+    expect(JSON.stringify(team.body)).not.toContain('@');
+    // logs: no personal data, no teammate email, and neither the old nor the new form key
+    // URL-encoded values (%40, %20) would slip past a plain search, so scan the decoded text too
+    const raw = logLines.join('');
+    const logs = `${raw}\n${decodeURIComponent(raw.replace(/%(?![0-9a-fA-F]{2})/g, '%25'))}`;
+    expect(logLines.length).toBeGreaterThan(0);
+    expect(leaks(logs), 'log lines').toEqual([]);
+    expect(logs).not.toContain('teammate.private');
+    expect(logs).not.toContain(form.body.form.publicKey);
+    expect(logs).not.toContain(rotated.body.form.publicKey);
+  });
+});

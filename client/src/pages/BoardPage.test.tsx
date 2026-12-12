@@ -11,6 +11,7 @@ let columns: Record<string, LeadSummary[]>;
 let totals: Record<string, number>;
 let requests: { status: string; page: string; limit: string }[];
 let sent: Record<string, unknown>[];
+let refetchDelayMs = 0; // set AFTER the first load to hold back the refetch that follows an error
 
 const lead = (id: string, name: string, status: LeadStatus, role: Role = 'business_owner') =>
   makeLead(
@@ -26,9 +27,11 @@ const lead = (id: string, name: string, status: LeadStatus, role: Role = 'busine
 function setup(role: Role = 'business_owner', extra: Record<string, FakeHandler> = {}) {
   requests = [];
   sent = [];
+  refetchDelayMs = 0;
   installFakeApi({
     ...sessionFor(makeUser(role)),
-    'GET /businesses/b1/leads': (config) => {
+    'GET /businesses/b1/leads': async (config) => {
+      if (refetchDelayMs) await delay(refetchDelayMs);
       const p = paramsOf(config);
       const status = p.get('status')!;
       requests.push({ status, page: p.get('page')!, limit: p.get('limit')! });
@@ -173,15 +176,20 @@ describe('board: failures roll back', () => {
       },
     });
     await screen.findByText('Rolla');
+    refetchDelayMs = 1500; // the refetch after the error must NOT be what puts the card back
     await user.click(screen.getByRole('button', { name: 'Move Rolla to…' }));
     await user.click(await screen.findByRole('button', { name: 'Move to Contacted' }));
     const alert = await screen.findByRole('alert', {}, { timeout: 2000 });
     expect(alert).toHaveTextContent(/Rolla was updated by someone else, so the move was undone/);
-    await waitFor(() => expect(within(col('new')).getByText('Rolla')).toBeInTheDocument());
+    // no waitFor: at the moment the message appears the rollback itself must already have happened
+    expect(within(col('new')).getByText('Rolla')).toBeInTheDocument();
     expect(within(col('contacted')).queryByText('Rolla')).toBeNull();
     expect(within(col('new')).getByRole('heading')).toHaveTextContent('New (1)');
     expect(within(col('contacted')).getByRole('heading')).toHaveTextContent('Contacted (0)');
-    expect(requests.filter((r) => r.status === 'new').length).toBeGreaterThan(1); // refetched
+    await waitFor(
+      () => expect(requests.filter((r) => r.status === 'new').length).toBeGreaterThan(1), // refetched
+      { timeout: 4000 },
+    );
   });
 
   it('a 403 rolls back with a clear message', async () => {
@@ -191,12 +199,14 @@ describe('board: failures roll back', () => {
       'POST /leads/r2/transition': () => errorReply(403, 'FORBIDDEN', 'no'),
     });
     await screen.findByText('Forby');
+    refetchDelayMs = 1500;
     await user.click(screen.getByRole('button', { name: 'Move Forby to…' }));
     await user.click(await screen.findByRole('button', { name: 'Move to Contacted' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'You are not allowed to make that move, so it was undone.',
     );
-    await waitFor(() => expect(within(col('new')).getByText('Forby')).toBeInTheDocument());
+    expect(within(col('new')).getByText('Forby')).toBeInTheDocument(); // rolled back, not refetched
+    expect(within(col('contacted')).queryByText('Forby')).toBeNull();
   });
 });
 
