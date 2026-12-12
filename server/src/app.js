@@ -9,6 +9,7 @@ import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { createAuthLimiter, createGlobalLimiter } from './middleware/rateLimiters.js';
 import { createApiRouter } from './routes/index.js';
+import { defineRoute, publicRoute } from './routes/routeMeta.js';
 
 // Rate limits are off in tests by default; the limiter test turns them on explicitly.
 export function createApp({ enableRateLimits = env.NODE_ENV !== 'test' } = {}) {
@@ -23,7 +24,7 @@ export function createApp({ enableRateLimits = env.NODE_ENV !== 'test' } = {}) {
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
 
-  app.get('/health', (_req, res) => res.json({ status: 'ok' }));
+  defineRoute(app, 'get', '/health', publicRoute(), (_req, res) => res.json({ status: 'ok' }));
 
   app.use(createGlobalLimiter({ enabled: enableRateLimits }));
   app.use(

@@ -11,12 +11,16 @@ export function assertCapability(user, capability) {
 
 // For routes that have no resource to hide (e.g. POST /businesses): a plain role check.
 // Routes with an :id must NOT use this; their service resolves scope first (404), then asserts.
-export const requireCapability = (capability) => (req, _res, next) => {
-  if (!req.user) return next(new AppError('UNAUTHENTICATED', 'Authentication required'));
-  try {
-    assertCapability(req.user, capability);
-    next();
-  } catch (err) {
-    next(err);
-  }
-};
+export function requireCapability(capability) {
+  const guard = (req, _res, next) => {
+    if (!req.user) return next(new AppError('UNAUTHENTICATED', 'Authentication required'));
+    try {
+      assertCapability(req.user, capability);
+      next();
+    } catch (err) {
+      next(err);
+    }
+  };
+  guard.requiredCapability = capability; // marker for the route-structure test
+  return guard;
+}

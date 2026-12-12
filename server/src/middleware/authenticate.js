@@ -51,3 +51,6 @@ export function optionalAuth(req, _res, next) {
     next(err);
   }
 }
+
+// Markers so the route-structure test can see which guards a route really has.
+authenticate.isAuthenticate = true;

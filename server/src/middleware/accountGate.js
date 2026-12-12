@@ -17,7 +17,7 @@ const unauthenticated = () => new AppError('UNAUTHENTICATED', 'Authentication re
  * Role and tenant ids are taken from the database, not the token, so changes apply immediately.
  */
 export function accountGate({ allowPasswordChangePending = false } = {}) {
-  return asyncHandler(async (req, _res, next) => {
+  const gate = asyncHandler(async (req, _res, next) => {
     const account = await User.findById(req.user.id)
       .select('role agencyId businessId isActive mustChangePassword')
       .lean();
@@ -40,6 +40,10 @@ export function accountGate({ allowPasswordChangePending = false } = {}) {
     };
     next();
   });
+  // Markers so the route-structure test can see which guards a route really has.
+  gate.isAccountGate = true;
+  gate.allowPasswordChangePending = allowPasswordChangePending;
+  return gate;
 }
 
 // The normal guard for every logged-in route: valid token, then a live account check.

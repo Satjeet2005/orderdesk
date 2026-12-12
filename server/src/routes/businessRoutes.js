@@ -10,31 +10,58 @@ import {
   updateBusinessBody,
 } from '../validators/businessSchemas.js';
 import * as business from '../controllers/businessController.js';
+import { capabilityRoute, defineRoute } from './routeMeta.js';
 
 export function createBusinessRouter() {
   const router = Router();
   const auth = protect();
 
-  router.get('/', ...auth, validate({ query: listBusinessesQuery }), business.list);
-  // No resource to hide yet, so a plain capability check (403) is right here.
-  router.post(
+  // Routes WITHOUT an :id have no resource to hide, so a plain capability middleware (403) is
+  // right. Routes WITH an :id declare the capability in their metadata but enforce it in the
+  // service, after the business has been resolved inside the caller's scope (404 first, then 403).
+  defineRoute(
+    router,
+    'get',
     '/',
+    capabilityRoute('business:view'),
+    ...auth,
+    requireCapability('business:view'),
+    validate({ query: listBusinessesQuery }),
+    business.list,
+  );
+  defineRoute(
+    router,
+    'post',
+    '/',
+    capabilityRoute('business:create'),
     ...auth,
     requireCapability('business:create'),
     validate({ query: emptyQuery, body: createBusinessBody }),
     business.create,
   );
-  // Routes with an :id resolve the business inside the caller's scope (404) in the service,
-  // and only then check the capability (403).
-  router.get('/:id', ...auth, validate({ params: idParams, query: emptyQuery }), business.get);
-  router.patch(
+  defineRoute(
+    router,
+    'get',
     '/:id',
+    capabilityRoute('business:view'),
+    ...auth,
+    validate({ params: idParams, query: emptyQuery }),
+    business.get,
+  );
+  defineRoute(
+    router,
+    'patch',
+    '/:id',
+    capabilityRoute('business:configure'),
     ...auth,
     validate({ params: idParams, query: emptyQuery, body: updateBusinessBody }),
     business.update,
   );
-  router.post(
+  defineRoute(
+    router,
+    'post',
     '/:id/archive',
+    capabilityRoute('business:archive'),
     ...auth,
     validate({ params: idParams, query: emptyQuery, body: emptyBody }),
     business.archive,

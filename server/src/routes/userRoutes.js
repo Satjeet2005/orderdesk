@@ -10,6 +10,7 @@ import {
   listUsersQuery,
 } from '../validators/userSchemas.js';
 import * as user from '../controllers/userController.js';
+import { capabilityRoute, defineRoute } from './routeMeta.js';
 
 // Which body schema applies depends on who is calling (an owner may not send businessId).
 const validateCreateBody = (req, res, next) =>
@@ -21,11 +22,34 @@ const validateCreateBody = (req, res, next) =>
 export function createUserRouter() {
   const router = Router();
   const auth = protect();
+  const manage = capabilityRoute('users:manage');
 
-  router.get('/', ...auth, validate({ query: listUsersQuery }), user.list);
-  router.post('/', ...auth, requireCapability('users:manage'), validateCreateBody, user.create);
-  router.post(
+  defineRoute(
+    router,
+    'get',
+    '/',
+    manage,
+    ...auth,
+    requireCapability('users:manage'),
+    validate({ query: listUsersQuery }),
+    user.list,
+  );
+  defineRoute(
+    router,
+    'post',
+    '/',
+    manage,
+    ...auth,
+    requireCapability('users:manage'),
+    validateCreateBody,
+    user.create,
+  );
+  // :id route: the target user is resolved inside the caller's scope first, then the capability.
+  defineRoute(
+    router,
+    'post',
     '/:id/deactivate',
+    manage,
     ...auth,
     validate({ params: idParams, query: emptyQuery, body: emptyBody }),
     user.deactivate,
