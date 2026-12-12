@@ -5,6 +5,9 @@ import { transitionLead } from '../services/leadPipeline.js';
 export const list = asyncHandler(async (req, res) => {
   res.json(await leads.listLeads(req.user, req.params.id, req.query));
 });
+export const team = asyncHandler(async (req, res) => {
+  res.json(await leads.listTeam(req.user, req.params.id));
+});
 export const today = asyncHandler(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json(await leads.todayQueue(req.user, req.params.id));

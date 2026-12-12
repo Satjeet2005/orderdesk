@@ -8,6 +8,7 @@ import { buildMeta, skipFor } from '../utils/pagination.js';
 import { assertCapability } from '../middleware/requireCapability.js';
 import { NOTE_DELETE_WINDOW_MS, toLeadDto, toLeadSummaryDto } from './dto.js';
 import { createLead } from './leadIntake.js';
+import { allowedTransitions } from './leadTransitions.js';
 import { resolveBusiness, tenantFilter } from './tenancy.js';
 
 // Same body for a lead that does not exist and one in another tenant.
@@ -40,8 +41,15 @@ async function peopleFor(lead) {
   return Object.fromEntries(users.map((u) => [String(u._id), u.name]));
 }
 
+// What this caller may do with the lead next, from the server's own table: the client renders it
+// and never carries a copy of the table.
+const withMoves = (dto, user) => ({
+  ...dto,
+  allowedTransitions: allowedTransitions(dto.status, user.role),
+});
+
 async function detail(user, lead, now = new Date()) {
-  return toLeadDto(lead, { user, people: await peopleFor(lead), now });
+  return withMoves(toLeadDto(lead, { user, people: await peopleFor(lead), now }), user);
 }
 export const getLeadDetail = detail;
 
@@ -118,6 +126,10 @@ export async function listLeads(user, businessId, query) {
   if (query.spam === 'hide') filter.isSpam = false;
   else if (query.spam === 'only') filter.isSpam = true;
   if (query.duplicate) filter.duplicateOf = { $ne: null };
+  if (query.awaiting) {
+    filter.status = 'new';
+    filter.firstResponseAt = null;
+  }
   if (query.q) and.push({ $or: searchClauses(query.q) });
   if (and.length) filter.$and = and;
 
@@ -126,9 +138,28 @@ export async function listLeads(user, businessId, query) {
     Lead.countDocuments(filter),
   ]);
   return {
-    data: items.map(toLeadSummaryDto),
+    data: items.map((l) => withMoves(toLeadSummaryDto(l), user)),
     meta: buildMeta({ page: query.page, limit: query.limit, total }),
   };
+}
+
+// ---- team (for assigning) ---------------------------------------------------------------------
+/**
+ * The people a lead of this business can be assigned to: its active users, names and roles only.
+ * Needed by everyone who works leads (staff included), which the user-management list is not.
+ */
+export async function listTeam(user, businessId) {
+  const business = await resolveBusiness(user, businessId);
+  assertCapability(user, 'leads:work');
+  const users = await User.find({
+    agencyId: user.agencyId,
+    businessId: business._id,
+    isActive: true,
+  })
+    .select('name role')
+    .sort({ name: 1, _id: 1 })
+    .lean();
+  return { data: users.map((u) => ({ id: String(u._id), name: u.name, role: u.role })) };
 }
 
 // ---- today ------------------------------------------------------------------------------------
@@ -160,11 +191,11 @@ export async function todayQueue(user, businessId, now = new Date()) {
     awaitingReply: {
       total: awaitingTotal,
       data: awaiting.map((l) => ({
-        ...toLeadSummaryDto(l),
+        ...withMoves(toLeadSummaryDto(l), user),
         awaitingForMs: now.getTime() - new Date(l.createdAt).getTime(),
       })),
     },
-    followUpsDue: { total: dueTotal, data: due.map(toLeadSummaryDto) },
+    followUpsDue: { total: dueTotal, data: due.map((l) => withMoves(toLeadSummaryDto(l), user)) },
   };
 }
 

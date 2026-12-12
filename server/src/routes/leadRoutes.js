@@ -43,6 +43,15 @@ export function createLeadRouter() {
   defineRoute(
     router,
     'get',
+    '/businesses/:id/team',
+    work,
+    ...auth,
+    validate({ params: idParams, query: emptyQuery, body: emptyBody }),
+    lead.team,
+  );
+  defineRoute(
+    router,
+    'get',
     '/businesses/:id/leads/today',
     work,
     ...auth,

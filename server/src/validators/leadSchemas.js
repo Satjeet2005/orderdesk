@@ -34,6 +34,8 @@ export const listLeadsQuery = z.strictObject({
   // Spam is hidden unless asked for.
   spam: z.enum(['hide', 'only', 'include']).default('hide'),
   duplicate: z.literal('true').optional(),
+  // Awaiting first reply: still new and never answered (a call log or a first move counts as an answer).
+  awaiting: z.literal('true').optional(),
   // At least 2 characters, so one letter can never scan the whole inbox.
   q: z.string().trim().min(2).max(100).optional(),
   sort: z.enum(['hot', 'newest', 'oldest_awaiting']).default('hot'),

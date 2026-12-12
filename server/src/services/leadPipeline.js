@@ -3,22 +3,10 @@ import { AppError } from '../utils/AppError.js';
 import { assertCapability } from '../middleware/requireCapability.js';
 import { leadNotFound, markFirstResponse, getLeadDetail } from './leadService.js';
 import { createStateMachine } from './stateMachine.js';
+import { LEAD_TRANSITIONS } from './leadTransitions.js';
 import { tenantFilter } from './tenancy.js';
 
-const ALL = ['business_staff', 'business_owner', 'agency_admin'];
-const OWNER_ADMIN = ['business_owner', 'agency_admin'];
-
-// PRD 9.4. TABLE[from][to] = roles that may make the move. Won is terminal; a lost lead can only
-// be reopened (to contacted) by an owner or admin.
-export const LEAD_TRANSITIONS = {
-  new: { contacted: ALL, lost: ALL },
-  contacted: { qualified: ALL, lost: ALL },
-  qualified: { visit: ALL, negotiation: ALL, lost: ALL },
-  visit: { negotiation: ALL, won: ALL, lost: ALL },
-  negotiation: { won: ALL, lost: ALL },
-  lost: { contacted: OWNER_ADMIN },
-  won: {},
-};
+export { LEAD_TRANSITIONS };
 
 // First response (PRD 9.6): the first move out of `new` to anything except `lost`. Closing a lead
 // as lost is not a response. Set by the same once-only update a call log uses.

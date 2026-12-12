@@ -77,6 +77,7 @@ describe('GET /businesses/:id/leads: scope and shape', () => {
     expect(Object.keys(row).sort()).toEqual(
       [
         'ai',
+        'allowedTransitions',
         'assignedTo',
         'businessId',
         'campaign',
@@ -975,5 +976,66 @@ describe('DELETE /leads/:id (erasure)', () => {
     expect(
       (await api('get', `/businesses/${w.a1._id}/leads/today`, w.ownerA1)).body.awaitingReply.total,
     ).toBe(0);
+  });
+});
+
+describe('awaiting filter, allowed transitions and team (slice 7 API additions)', () => {
+  it('awaiting=true returns only new leads nobody has answered', async () => {
+    await mk(w.a1, { contact: { name: 'Waiting' } });
+    await mk(w.a1, { contact: { name: 'Answered by call' }, firstResponseAt: mins(1) });
+    await mk(w.a1, { contact: { name: 'Contacted' }, status: 'contacted' });
+    await mk(w.a1, { contact: { name: 'Lost unanswered' }, status: 'lost' });
+    const res = await listOf(w.ownerA1, w.a1._id, '?awaiting=true');
+    expect(res.status).toBe(200);
+    expect(names(res)).toEqual(['Waiting']);
+    expect(res.body.meta.total).toBe(1);
+    expect((await listOf(w.ownerA1, w.a1._id, '?awaiting=false')).status).toBe(400);
+  });
+
+  it('awaiting stays inside the tenant and can be combined with spam=include', async () => {
+    await mk(w.a1, { contact: { name: 'Mine' } });
+    await mk(w.a2, { contact: { name: 'Other business' } });
+    await mk(w.a1, { contact: { name: 'Spammy' }, isSpam: true });
+    expect(names(await listOf(w.ownerA1, w.a1._id, '?awaiting=true'))).toEqual(['Mine']);
+    expect(names(await listOf(w.ownerA1, w.a1._id, '?awaiting=true&spam=include')).sort()).toEqual([
+      'Mine',
+      'Spammy',
+    ]);
+    expect((await listOf(w.ownerA1, w.a2._id, '?awaiting=true')).status).toBe(404);
+  });
+
+  it('every lead carries allowedTransitions for THIS caller, taken from the server table', async () => {
+    const lost = await mk(w.a1, { status: 'lost' });
+    const fresh = await mk(w.a1, { status: 'new' });
+    const won = await mk(w.a1, { status: 'won' });
+    const moves = (res, id) => res.body.data.find((l) => l.id === String(id)).allowedTransitions;
+    const asOwner = await listOf(w.ownerA1, w.a1._id);
+    expect(moves(asOwner, lost._id)).toEqual(['contacted']);
+    expect(moves(asOwner, fresh._id)).toEqual(['contacted', 'lost']);
+    expect(moves(asOwner, won._id)).toEqual([]);
+    const asStaff = await listOf(w.staffA1, w.a1._id);
+    expect(moves(asStaff, lost._id)).toEqual([]); // staff cannot reopen
+    expect(moves(asStaff, fresh._id)).toEqual(['contacted', 'lost']);
+    const detail = await api('get', `/leads/${lost._id}`, w.staffA1);
+    expect(detail.body.lead.allowedTransitions).toEqual([]);
+    expect(
+      (await api('get', `/leads/${lost._id}`, w.ownerA1)).body.lead.allowedTransitions,
+    ).toEqual(['contacted']);
+  });
+
+  it('the Today queue carries them too', async () => {
+    await mk(w.a1, { status: 'new' });
+    const res = await api('get', `/businesses/${w.a1._id}/leads/today`, w.staffA1);
+    expect(res.body.awaitingReply.data[0].allowedTransitions).toEqual(['contacted', 'lost']);
+  });
+
+  it('GET /businesses/:id/team lists active members of that business only: names and roles, nothing else', async () => {
+    const res = await api('get', `/businesses/${w.a1._id}/team`, w.staffA1);
+    expect(res.status).toBe(200);
+    const ids = res.body.data.map((u) => u.id).sort();
+    expect(ids).toEqual([String(w.ownerA1.user._id), String(w.staffA1.user._id)].sort());
+    for (const u of res.body.data) expect(Object.keys(u).sort()).toEqual(['id', 'name', 'role']);
+    expect((await api('get', `/businesses/${w.a2._id}/team`, w.staffA1)).status).toBe(404);
+    expect((await api('get', `/businesses/${w.a1._id}/team`, w.ownerB1)).status).toBe(404);
   });
 });

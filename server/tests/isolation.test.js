@@ -138,6 +138,7 @@ const TABLE = {
 
   // ---- leads (Sprint 1). Business-level routes name a business; single-lead routes name a lead.
   'GET /api/v1/businesses/:id/leads': { resource: 'business', forbidden: [] },
+  'GET /api/v1/businesses/:id/team': { resource: 'business', forbidden: [] },
   'POST /api/v1/businesses/:id/leads': {
     resource: 'business',
     body: { contact: { name: 'Isolation Lead', phone: '9876543210' } },
