@@ -32,10 +32,14 @@ export const DEFAULT_FILTERS: LeadFilters = {
 
 export const PAGE_SIZE = 25;
 
-export function toListParams(f: LeadFilters, page: number): URLSearchParams {
+export function toListParams(
+  f: LeadFilters,
+  page: number,
+  limit: number = PAGE_SIZE,
+): URLSearchParams {
   const p = new URLSearchParams();
   p.set('page', String(page));
-  p.set('limit', String(PAGE_SIZE));
+  p.set('limit', String(limit));
   p.set('sort', f.sort);
   p.set('spam', f.spam);
   f.status.forEach((s) => p.append('status', s));
@@ -46,10 +50,15 @@ export function toListParams(f: LeadFilters, page: number): URLSearchParams {
   return p;
 }
 
-export async function listLeads(businessId: string, filters: LeadFilters, page: number) {
+export async function listLeads(
+  businessId: string,
+  filters: LeadFilters,
+  page: number,
+  limit: number = PAGE_SIZE,
+) {
   const { data } = await http.get<{ data: LeadSummary[]; meta: LeadListMeta }>(
     `/businesses/${businessId}/leads`,
-    { params: toListParams(filters, page) },
+    { params: toListParams(filters, page, limit) },
   );
   return data;
 }
@@ -97,4 +106,14 @@ export async function deleteNote(id: string, noteId: string) {
 
 export async function deleteLead(id: string): Promise<void> {
   await http.delete(`/leads/${id}`);
+}
+
+export interface TodayData {
+  asOf: string;
+  awaitingReply: { total: number; data: (LeadSummary & { awaitingForMs: number })[] };
+  followUpsDue: { total: number; data: LeadSummary[] };
+}
+export async function getToday(businessId: string): Promise<TodayData> {
+  const { data } = await http.get<TodayData>(`/businesses/${businessId}/leads/today`);
+  return data;
 }

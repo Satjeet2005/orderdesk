@@ -8,15 +8,21 @@ import { AppIndexRedirect } from './pages/AppIndexRedirect';
 import { AppPlaceholderPage } from './pages/AppPlaceholderPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { HomePage } from './pages/HomePage';
+import { BoardPage } from './pages/BoardPage';
+import { FormSettingsPage } from './pages/FormSettingsPage';
 import { InboxPage } from './pages/InboxPage';
 import { LeadDetailPage } from './pages/LeadDetailPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { TodayPage } from './pages/TodayPage';
 
 // Pages that are built; everything else under /app is still a placeholder.
 const PAGES: Record<string, ReactElement> = {
   inbox: <InboxPage />,
+  today: <TodayPage />,
+  board: <BoardPage />,
+  'settings/form': <FormSettingsPage />,
   'leads/:id': <LeadDetailPage />,
 };
 

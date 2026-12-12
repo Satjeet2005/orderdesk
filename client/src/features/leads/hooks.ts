@@ -1,7 +1,15 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
-import { getLead, listLeads, listTeam, PAGE_SIZE, type LeadFilters } from './api';
-import type { LeadSummary } from './types';
+import {
+  DEFAULT_FILTERS,
+  getLead,
+  getToday,
+  listLeads,
+  listTeam,
+  PAGE_SIZE,
+  type LeadFilters,
+} from './api';
+import type { LeadStatus, LeadSummary } from './types';
 
 // EVERY lead-related cache key starts ['leads', businessId, ...]. Two businesses can never share an
 // entry, and one removeQueries(['leads']) forgets everything (business switch, logout).
@@ -11,6 +19,10 @@ export const leadKeys = {
     ['leads', businessId, 'list', filters] as const,
   detail: (businessId: string, id: string) => ['leads', businessId, 'detail', id] as const,
   team: (businessId: string) => ['leads', businessId, 'team'] as const,
+  today: (businessId: string) => ['leads', businessId, 'today'] as const,
+  boardRoot: (businessId: string) => ['leads', businessId, 'board'] as const,
+  board: (businessId: string, status: LeadStatus) =>
+    ['leads', businessId, 'board', status] as const,
 };
 
 export function useLeadList(businessId: string | null, filters: LeadFilters) {
@@ -70,7 +82,40 @@ export function useClearLeadsOnBusinessChange(businessId: string | null) {
   useEffect(() => {
     if (previous.current !== businessId) {
       queryClient.removeQueries({ queryKey: leadKeys.root });
+      queryClient.removeQueries({ queryKey: ['settings'] });
       previous.current = businessId;
     }
   }, [businessId, queryClient]);
+}
+
+export const BOARD_PAGE_SIZE = 10;
+
+/** One board column: its own paged query, so no column is ever unbounded. */
+export function useBoardColumn(businessId: string | null, status: LeadStatus) {
+  return useInfiniteQuery({
+    queryKey: leadKeys.board(businessId ?? 'none', status),
+    enabled: Boolean(businessId),
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) =>
+      listLeads(
+        businessId!,
+        { ...DEFAULT_FILTERS, status: [status], sort: 'newest' },
+        pageParam,
+        BOARD_PAGE_SIZE,
+      ),
+    getNextPageParam: (last) =>
+      last.meta.page * BOARD_PAGE_SIZE < last.meta.total ? last.meta.page + 1 : undefined,
+  });
+}
+
+/** The Today queue. Refreshed every minute and when the tab regains focus. */
+export function useToday(businessId: string | null) {
+  return useQuery({
+    queryKey: leadKeys.today(businessId ?? 'none'),
+    enabled: Boolean(businessId),
+    queryFn: () => getToday(businessId!),
+    staleTime: 0,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+  });
 }
