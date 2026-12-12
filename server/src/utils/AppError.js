@@ -9,6 +9,8 @@ const STATUS_BY_CODE = {
   NOT_FOUND: 404,
   CONFLICT: 409,
   INVALID_TRANSITION: 409,
+  // A lead already holds the maximum number of notes and call logs.
+  NOTE_LIMIT_REACHED: 409,
   RATE_LIMITED: 429,
   INTERNAL: 500,
 };

@@ -46,6 +46,10 @@ TODO
 
 TODO
 
+### Known limits (TODO: expand)
+
+- **Inbox search scale.** Search is an escaped, case-insensitive substring match on name, email, message and the phone digits, always inside one business. It cannot use an index, so it scans that business's leads: fine for thousands of leads per business (the demo has about 900 in the largest), not for hundreds of thousands. The next step would be a text or Atlas Search index, with care for Hindi and Punjabi tokenisation.
+
 ## Local setup
 
 Requirements: Node 20, a MongoDB database (Atlas, or local).

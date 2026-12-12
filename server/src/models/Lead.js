@@ -29,6 +29,7 @@ export const ACTIVITY_TYPES = [
   'unassigned',
   'follow_up_set',
   'follow_up_cleared',
+  'note_deleted',
 ];
 
 export const TIMELINES = ['immediate', 'within_3_months', 'later', 'unknown'];

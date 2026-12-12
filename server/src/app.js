@@ -25,7 +25,17 @@ export function createApp({
   // Number of proxy hops in front of the API; needed for correct req.ip (rate limiting).
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
-  app.use(pinoHttp({ logger }));
+  // Request logs carry the method and the PATH only: never the query string (it can hold a search
+  // for a person's name or phone), headers or body.
+  app.use(
+    pinoHttp({
+      logger,
+      serializers: {
+        req: (req) => ({ id: req.id, method: req.method, url: String(req.url).split('?')[0] }),
+        res: (res) => ({ statusCode: res.statusCode }),
+      },
+    }),
+  );
   app.use(helmet());
   app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true }));
   app.use(express.json({ limit: '100kb' }));

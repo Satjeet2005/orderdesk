@@ -14,7 +14,21 @@ export function createErrorHandler({ isProduction }) {
       appError = new AppError('VALIDATION_ERROR', 'Malformed JSON body');
     } else if (!(err instanceof AppError)) {
       // Unknown error: log the real thing, never leak internals in production.
-      logger.error({ err }, 'Unhandled error');
+      // The error MESSAGE is left out of the log: database errors quote the offending value
+      // (duplicate keys, cast failures), which can be a name, phone or email. Type, code and the
+      // stack frames are enough to find the bug.
+      logger.error(
+        {
+          failure: {
+            type: err?.name,
+            code: err?.code,
+            frames: String(err?.stack ?? '')
+              .split('\n')
+              .slice(1, 8),
+          },
+        },
+        'Unhandled error',
+      );
       const message = isProduction ? 'Internal server error' : String(err?.message);
       appError = new AppError('INTERNAL', message);
     }

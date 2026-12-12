@@ -4,6 +4,7 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { CAPABILITIES, ROLES } from '../src/config/constants.js';
 import { Business } from '../src/models/Business.js';
+import { Lead } from '../src/models/Lead.js';
 import { User } from '../src/models/User.js';
 import { startDb, stopDb } from './helpers/db.js';
 import { createBusiness, createUserWithRole } from './helpers/auth.js';
@@ -111,6 +112,36 @@ const TABLE = {
         isActive: false,
       }),
   },
+
+  // ---- leads (Sprint 1). Business-level routes name a business; single-lead routes name a lead.
+  'GET /api/v1/businesses/:id/leads': { resource: 'business', forbidden: [] },
+  'POST /api/v1/businesses/:id/leads': {
+    resource: 'business',
+    body: { contact: { name: 'Isolation Lead', phone: '9876543210' } },
+    forbidden: [],
+    watch: () => Lead.countDocuments({ 'contact.name': 'Isolation Lead' }),
+  },
+  'GET /api/v1/businesses/:id/leads/today': { resource: 'business', forbidden: [] },
+  'GET /api/v1/leads/:id': { resource: 'lead', forbidden: [] },
+  'PATCH /api/v1/leads/:id': {
+    resource: 'lead',
+    body: { tags: ['isolation-tag'] },
+    forbidden: [],
+    watch: () => Lead.countDocuments({ tags: 'isolation-tag' }),
+  },
+  'DELETE /api/v1/leads/:id': {
+    resource: 'lead',
+    forbidden: [{ actor: 'staffA1', target: 'leadA1' }],
+    watch: () => Lead.countDocuments(),
+  },
+  'POST /api/v1/leads/:id/notes': {
+    resource: 'lead',
+    body: { type: 'call', text: 'isolation call' },
+    forbidden: [],
+    watch: () =>
+      Lead.countDocuments({ 'notes.0': { $exists: true }, firstResponseAt: { $ne: null } }),
+  },
+  'DELETE /api/v1/leads/:id/notes/:noteId': { resource: 'lead', forbidden: [] },
 };
 
 // Who must get a 404 for whose resources: across agencies AND across businesses of one agency.
@@ -123,6 +154,14 @@ const FOREIGN = {
     ['ownerA1', w.b1._id],
     ['ownerB1', w.a1._id],
   ],
+  lead: (w) => [
+    ['adminA', w.leadB1._id],
+    ['adminB', w.leadA1._id],
+    ['ownerA1', w.leadA2._id],
+    ['staffA1', w.leadA2._id],
+    ['ownerA1', w.leadB1._id],
+    ['ownerB1', w.leadA1._id],
+  ],
   user: (w) => [
     ['adminA', w.ownerB1.user._id],
     ['adminB', w.staffA1.user._id],
@@ -133,18 +172,29 @@ const FOREIGN = {
   ],
 };
 const ownTarget = (w, resource, target) =>
-  resource === 'business' ? w[target]._id : w[target].user._id;
+  resource === 'user' ? w[target].user._id : w[target]._id;
 
 let w;
 beforeAll(async () => {
   await startDb();
   w = await buildWorld();
+  const lead = (business, agency, name) =>
+    Lead.create({
+      agencyId: agency._id,
+      businessId: business._id,
+      source: 'manual',
+      contact: { name, phone: '+919876500001' },
+    });
+  w.leadA1 = await lead(w.a1, w.agencyA, 'Lead A1');
+  w.leadA2 = await lead(w.a2, w.agencyA, 'Lead A2');
+  w.leadB1 = await lead(w.b1, w.agencyB, 'Lead B1');
 });
 afterAll(stopDb);
 
 const send = (key, { actor, id, query = '', body, token }) => {
   const [method, template] = key.split(' ');
-  const path = template.replace(':id', id ?? '') + (query ? `?${query}` : '');
+  const path =
+    template.replace(':id', id ?? '').replace(':noteId', missingId()) + (query ? `?${query}` : '');
   const req = request(app)[method.toLowerCase()](path);
   const header = actor ? actor.authHeader : token;
   if (header) req.set('Authorization', header);
