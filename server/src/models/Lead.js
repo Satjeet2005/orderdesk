@@ -186,14 +186,22 @@ leadSchema.pre('validate', function checkContact() {
   }
 });
 
-leadSchema.index({ businessId: 1, status: 1, createdAt: -1 });
-leadSchema.index({ businessId: 1, createdAt: -1 });
+// Every list sorts with `_id` as the last key (a stable order for "Load more" paging). A sort key
+// that no index ends with forces MongoDB to read the whole tenant and sort it in memory, so each
+// index below that serves a sort ends in the same `_id` tie-breaker. Measured with
+// scripts/explainQueries.js: see docs/engineering-notes.md ("Lead indexes").
+// Newest first (inbox, board columns): all leads of a business, or one status.
+leadSchema.index({ businessId: 1, createdAt: -1, _id: -1 });
+leadSchema.index({ businessId: 1, status: 1, createdAt: -1, _id: -1 });
 leadSchema.index({ agencyId: 1, createdAt: -1 });
+// Duplicate lookup at intake (same phone, last 30 days).
 leadSchema.index({ businessId: 1, 'contact.phone': 1, createdAt: -1 });
-leadSchema.index({ businessId: 1, nextFollowUpAt: 1 });
-leadSchema.index({ businessId: 1, firstResponseAt: 1 });
+// Today's follow-ups due: nextFollowUpAt <= now, soonest first.
+leadSchema.index({ businessId: 1, nextFollowUpAt: 1, _id: 1 });
+// "Oldest awaiting" sort (unanswered first, oldest first) and the awaiting-first-reply filter.
+leadSchema.index({ businessId: 1, firstResponseAt: 1, createdAt: 1, _id: 1 });
 // "Hot first" inbox sort (approved extension of the PRD 7.4 list).
-leadSchema.index({ businessId: 1, 'ai.score': -1, createdAt: -1 });
+leadSchema.index({ businessId: 1, 'ai.score': -1, createdAt: -1, _id: -1 });
 leadSchema.index(
   { businessId: 1, source: 1, externalId: 1 },
   { unique: true, partialFilterExpression: { externalId: { $exists: true } } },

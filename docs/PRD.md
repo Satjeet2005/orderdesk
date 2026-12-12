@@ -278,7 +278,7 @@ Existing fields stay (`name`, `email` unique, `passwordHash` select:false, `refr
 - `clinic`: `treatment`, `preferredDate` (ISO date or null).
 - `coaching`: `course`, `studentClass`.
 
-Indexes: `{ businessId: 1, status: 1, createdAt: -1 }`, `{ businessId: 1, createdAt: -1 }`, `{ agencyId: 1, createdAt: -1 }`, `{ businessId: 1, 'contact.phone': 1, createdAt: -1 }`, `{ businessId: 1, nextFollowUpAt: 1 }`, `{ businessId: 1, firstResponseAt: 1 }`, `{ businessId: 1, 'ai.score': -1, createdAt: -1 }` (hot-first sort), unique partial `{ businessId: 1, source: 1, externalId: 1 }` where `externalId` exists.
+Indexes (amended in Sprint 1 slice 9: every index that serves a sort ends in the `_id` tie-breaker, because the lists sort by `_id` last and an index without it forces an in-memory sort of the whole tenant; measured with `server/scripts/explainQueries.js`, see `docs/engineering-notes.md`): `{ businessId: 1, status: 1, createdAt: -1, _id: -1 }`, `{ businessId: 1, createdAt: -1, _id: -1 }`, `{ agencyId: 1, createdAt: -1 }`, `{ businessId: 1, 'contact.phone': 1, createdAt: -1 }`, `{ businessId: 1, nextFollowUpAt: 1, _id: 1 }`, `{ businessId: 1, firstResponseAt: 1, createdAt: 1, _id: 1 }`, `{ businessId: 1, 'ai.score': -1, createdAt: -1, _id: -1 }` (hot-first sort), unique partial `{ businessId: 1, source: 1, externalId: 1 }` where `externalId` exists.
 
 ### 7.5 `Reply`
 `agencyId`, `businessId`, `leadId` (indexed), `channel` (`whatsapp | email`), `language`, `draftText`, `finalText`, `origin` (`ai | manual`), `status` (`draft | sent | discarded`), `openedAt`, `sentAt`, `createdBy`, `sentBy`, `model`, `promptVersion`, `guardrailFlags[]`.

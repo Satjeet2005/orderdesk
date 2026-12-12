@@ -1,6 +1,6 @@
 # Engineering notes
 
-Work in progress. Sections are added as the code they describe is finished (see PRD 22 for the full outline).
+Work in progress. Honest notes: where the build deviates from the PRD, what is known to be limited, and what was measured. Numbers are dated and come from commands in this repository; anything not measured says so.
 
 ## Atomicity: what is one write, and what is not
 
@@ -18,6 +18,49 @@ MongoDB makes a single-document update atomic. Where a rule must hold under conc
 - **`firstResponseAt` after a status move out of `new`.** The move is written first (atomic, with its history entry), then `markFirstResponse` sets `firstResponseAt` with an `updateOne` filtered on `firstResponseAt: null` (`afterMove` in `services/leadPipeline.js`). Both writes are individually atomic and the second can never overwrite an existing value, but a crash or database error **between** them leaves a lead that moved on without a first-response time. The failure direction is safe: the lead would count as "awaiting reply" in speed-to-lead until a call is logged. It is not repaired automatically. If it ever matters, the options are a repair sweep (`status != new`, `firstResponseAt: null`, first history entry out of `new` not to `lost`) or extending the state machine to accept an update pipeline for the move itself.
 - **Counters and limits in memory.** The public-form rate limiters are per process and reset on restart (PRD decision D17).
 
+## Deviations from the PRD and known limits (Sprint 1)
+
+1. **The public form uses plain `fetch`, not axios and React Query.** The hosted form (`/f/:key`) is a separate lazy chunk with no login, no refresh-token interceptor and no cache; pulling in the authenticated stack would grow the page that third-party sites embed. The cost: error handling is written twice (public form and authenticated app).
+2. **"Load more" is page-based, not cursor-based.** The inbox and each board column ask for `page` and `limit` and the client appends, removing duplicates by id. Risk: if a lead moves out of the list between two requests (another user moves or deletes it), later pages shift up and **one lead can be skipped** until the next refresh; when new leads arrive at the top, the same lead can repeat (the client drops the repeat). A cursor on `(createdAt, _id)` would fix both; it was not built.
+3. **Rate limiters are in memory.** Per-IP (default 20 an hour, `PUBLIC_FORM_RATE_PER_HOUR`) and per-form (500 a day) counters, and the auth limiters, live in one process and reset on restart. With two API instances the effective limit doubles. Fine for one free-tier instance (PRD D17).
+4. **The anti-bot render token only stops instant bots.** The server signs the time a form was fetched and measures the gap (minimum 3 s, maximum 12 h). A bot that fetches the form, waits 3 seconds and posts passes this check; only the honeypot, consent, validation and the rate limits stand in its way. A too-fast submission is not rejected: it is filed as spam (`too_fast`) so a real person who was fast is not lost.
+5. **The first-response target is a demo default.** The PRD defines the Today queue but sets no target. The client treats a new lead with no first reply after **1 hour** as "past the target" (`client/src/features/leads/todayRules.ts`). It is a constant, not a business setting. "Snooze to tomorrow 10:00" uses the browser's local time zone.
+6. **Seeded data is labelled, not AI.** All 1,500 demo leads carry `ai.model: 'seed'`; the score is a documented rule score and the UI says "Auto-scored (rules)". Nothing in Sprint 1 calls a model.
+7. **One non-atomic path remains** (first response after a status move, below).
+8. **`TRUST_PROXY_HOPS` values in `docs/deploy.md` are guesses** (`1` direct to Render, `2` behind the Vercel rewrite) until checked on a deployed site with the curl test in that file. Not yet verified.
+9. **Drag and drop on the board is a [STRETCH] item** in the PRD, built because the owner asked. It is HTML5 drag, which does not work on touch screens; there the same moves are available through each card's "Move to..." menu, which is the accessible path on every device.
+10. **Today shows at most 100 leads per list** and says so when there are more; the totals are exact counts.
+11. **Dependencies with advisories** (`npm audit`, 2026-12-12; no upgrade done, decision pending): server `mongoose`/`mongodb` (2 critical, fix is a major upgrade to mongoose 9); client `react-router-dom`/`react-router` (1 high, 1 moderate, fix is a major upgrade to v7). Details in the slice 9 report.
+12. **The nightly demo reset (Sprint 4) must also delete leads created through the public form** (PRD Sprint 4 note), or visitors' submissions would persist.
+
+## Lead indexes and query plans
+
+`server/scripts/explainQueries.js` starts its own throwaway in-memory MongoDB, generates fictional leads with the demo generator and runs `explain('executionStats')` for the queries the app really issues (captured from `listLeads` and `todayQueue` through Mongoose's debug hook, not copied). It is a measurement tool, not a seed: `node scripts/explainQueries.js --leads 50000` (about 40 seconds). It never touches another database.
+
+The worst-case tenant in the generated data holds 60% of the leads (30,000 of 50,000; 900 of 1,500). Measured 2026-12-12 on one developer machine, MongoDB from `mongodb-memory-server`:
+
+| Query (largest tenant) | Before: docs examined / returned, time | After: docs examined / returned, time |
+| --- | --- | --- |
+| Inbox, default (hot first, spam hidden) | 30,000 / 20, 82 ms | 20 / 20, 0 ms |
+| Inbox, newest first | 30,000 / 20, 58 ms | 22 / 20, 0 ms |
+| Inbox, oldest awaiting | 30,000 / 20, 62 ms | 35 / 20, 0 ms |
+| Inbox, one status | 1,955 / 20, 16 ms | 22 / 20, 0 ms |
+| `awaiting=true` | 2,475 / 20, 17 ms | 22 / 20, 0 ms |
+| Board column "contacted", page 1 of 10 | 9,248 / 10, 29 ms | 10 / 10, 0 ms |
+| Today: awaiting first reply (100) | 2,475 / 100, 18 ms | 340 / 100, 4 ms |
+| Today: follow-ups due (100) | 2,788 / 100, 18 ms | 100 / 100, 1 ms |
+| Intake duplicate lookup | 1 / 1, 0 ms | unchanged |
+
+**Finding and fix.** No query did a collection scan, but every list ended in `SORT > FETCH > IXSCAN`: the sorts end in `_id` (a stable order for paging) and no index did, so MongoDB read the whole tenant and sorted it in memory. The fix is the smallest one: five existing Lead indexes gained the `_id` tie-breaker (no new index, same count). After it, every list query is `LIMIT > FETCH > IXSCAN` and no plan in the run has an in-memory sort (29 before, 0 after, out of 59 explained queries). `tests/leadIndexPlans.test.js` fails if a sort-serving index loses its `_id` (shown by mutation). The index list is in PRD 7.4.
+
+**Remaining costs, accepted and measured (50,000 leads, tenant of 30,000):**
+
+- **Counts are O(matching documents).** Every list also runs `countDocuments` for the total; it examines each matching lead (default list: 30,000 examined, 34 ms; one status: 1,948 to 9,420 examined, 3 to 11 ms). At the seed's size (900 in the largest tenant) the worst query in the whole run took 12 ms. If tenants grow far beyond this, the total should become approximate or cached.
+- **Search is a bounded per-business scan, by design.** Name, email and message use an escaped case-insensitive regex, which no index can serve. Page 1 of a search that matches: 172 to 718 docs examined, 3 to 8 ms. A search with **no match** scans the whole tenant: 30,000 docs, 60 ms for the page and **110 to 251 ms** for the count. At 1,500 leads: 9 to 12 ms. Acceptable for local businesses; not for hundreds of thousands of leads per business.
+- **The no-match search count once chose the agency-wide index** (`agencyId_1_createdAt_-1`, 50,000 docs examined instead of the business's 30,000), because the planner treats the plans as tied. A `hint` would fix it but fails hard if the index is missing, so it was left out. Cost: an agency with many businesses scans its other businesses' leads for a no-match search count.
+- **Rare filters** (`duplicate=true`, `spam=only`) examine 518 to 590 docs to return 20 (ratio 26 to 30, 4 to 5 ms): the matching leads are rare and scattered. Their counts examine the whole tenant (33 to 60 ms).
+- **A deep page walks its skip**: page 20 at 25 per page examines 516 documents (7 ms). Another reason to move to a cursor later.
+
 ## Search
 
-Inbox search is an escaped substring match inside one business and cannot use an index; see the README known limits.
+Inbox search is an escaped substring match inside one business and cannot use an index. Numbers above.

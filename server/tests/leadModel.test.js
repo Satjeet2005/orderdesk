@@ -49,13 +49,15 @@ describe('Lead model', () => {
   it('has every PRD 7.4 index plus the approved hot-first one', async () => {
     const keys = (await Lead.collection.indexes()).map((i) => JSON.stringify(i.key));
     for (const key of [
-      { businessId: 1, status: 1, createdAt: -1 },
-      { businessId: 1, createdAt: -1 },
+      // `_id` ends the sort-serving indexes so the stable list order needs no in-memory sort
+      // (see tests/leadIndexPlans.test.js and docs/engineering-notes.md).
+      { businessId: 1, status: 1, createdAt: -1, _id: -1 },
+      { businessId: 1, createdAt: -1, _id: -1 },
       { agencyId: 1, createdAt: -1 },
       { businessId: 1, 'contact.phone': 1, createdAt: -1 },
-      { businessId: 1, nextFollowUpAt: 1 },
-      { businessId: 1, firstResponseAt: 1 },
-      { businessId: 1, 'ai.score': -1, createdAt: -1 },
+      { businessId: 1, nextFollowUpAt: 1, _id: 1 },
+      { businessId: 1, firstResponseAt: 1, createdAt: 1, _id: 1 },
+      { businessId: 1, 'ai.score': -1, createdAt: -1, _id: -1 },
       { businessId: 1, source: 1, externalId: 1 },
     ]) {
       expect(keys).toContain(JSON.stringify(key));

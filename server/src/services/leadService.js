@@ -94,7 +94,7 @@ function searchClauses(q) {
   return clauses;
 }
 
-const SORTS = {
+export const SORTS = {
   // Highest score first (leads without a score last), newest within a score.
   hot: { 'ai.score': -1, createdAt: -1, _id: -1 },
   newest: { createdAt: -1, _id: -1 },

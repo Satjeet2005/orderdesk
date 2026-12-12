@@ -39,7 +39,9 @@ when you choose to.
 | `REFRESH_TOKEN_TTL_DAYS` | no                | Default `7`                                                                                                                |
 | `TRUST_PROXY_HOPS`       | yes in production | Number of reverse proxies in front of the API. See below                                                                   |
 | `APP_NAME`               | no                | Default `Jawab`                                                                                                            |
-| `DEMO_MODE`              | no                | `true` only on the public demo: demo accounts cannot change their password or be deactivated                               |
+| `DEMO_MODE`              | no                | `true` only on the public demo: demo accounts cannot change their password or be deactivated, and the hosted form shows "Demo form. Please don't enter real personal details." (only for valid forms) |
+| `FORM_TOKEN_SECRET`      | no                | At least 16 random characters; signs the public form's render token. Unset: derived from `JWT_ACCESS_SECRET` with a domain label |
+| `PUBLIC_FORM_RATE_PER_HOUR` | no             | Public form submissions per IP per hour. Default 20. Counters are in memory, per process (see engineering notes) |
 
 Later sprints add variables (Gemini key, encryption key, and so on). Each sprint updates this table.
 
@@ -106,6 +108,36 @@ cd server
 npm run seed
 ```
 
-It creates a demo agency, three businesses and five demo users (password `Demo@1234`). It refuses to run
-in production unless you pass `--allow-production`, and `--reset` needs `--yes`. Do not run it against the
-public database until you mean to.
+It creates a demo agency, three businesses, five demo users (password `Demo@1234`) and about 1,500 fictional leads
+over 90 days (`--leads 0` for none; the CLI allows up to 10,000). The leads are labelled `ai.model: 'seed'`: a rule
+score, not a model's output. The seed refuses to run in production unless you pass `--allow-production`, and `--reset`
+needs `--yes` (and deletes agencies, businesses, users and leads). Do not run it against the public database until you
+mean to.
+
+The seeded Northstar form key is public on purpose (demo data); `docs/embed-test.html` uses it. Real businesses get
+random keys, and owners can replace a key in Form settings.
+
+## 5. Checks after deploying (Sprint 1, slices 5 to 8)
+
+Each of these needs the real site; none can be proved by the automated tests. Tick them in `docs/qa-checklist.md`.
+
+1. **Headers** (curl block in section 3): the hosted form is frameable by any site, everything else is not, and
+   `/embed.js` is cached for an hour.
+2. **Embed:** serve `docs/embed-test.html` on a second origin, change its form key to the deployed Northstar key and its
+   script address to `https://<vercel-domain>/embed.js`, and submit. One lead appears in the inbox with the host page
+   address and the UTM values.
+3. **Snippet host:** Form settings shows a snippet that points at `PUBLIC_APP_URL`, not at the API host or whatever host
+   you browsed to.
+4. **Demo notice:** with `DEMO_MODE=true`, `/f/<key>` shows the demo note above the submit button; with it off, it does
+   not. An unknown key and a disabled form show the same "not available" page.
+5. **Key rotation:** replace the key in Form settings; the old hosted link and embed show "not available"; the new snippet
+   works.
+6. **`TRUST_PROXY_HOPS`:** the two-network test in section 2, now including `POST /api/v1/public/forms/<key>/submissions`
+   (a rate-limited public route).
+7. **Refresh on deep links:** `/app/today`, `/app/board`, `/app/settings/form`, `/app/leads/<id>` and `/f/<key>` do not 404.
+
+## 6. Dependency advisories
+
+`npm audit` is not part of the build. Last run 2026-12-12: server `mongoose`/`mongodb` (critical; fix is a major
+upgrade to mongoose 9) and client `react-router-dom`/`react-router` (high and moderate; fix is a major upgrade to
+React Router 7). Neither has been upgraded; decide before the public deploy (see `docs/engineering-notes.md`).

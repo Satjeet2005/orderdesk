@@ -56,3 +56,36 @@ before calling a sprint done. Record the date and the commit.
 - [ ] Screen reader: fields and errors are announced, the hidden "Company website" field is never announced or reachable with Tab.
 - [ ] Lighthouse (mobile) on `/f/<key>`: record performance and accessibility scores here.
 - [ ] Leave the form open for over 12 hours (or edit the token age in a test environment), then submit: it refreshes and sends without losing the answers.
+
+## Inbox, lead detail, Today and board (slices 7 and 8)
+
+- [ ] Inbox: each filter (status, source, assignee, awaiting reply, spam) changes the list and the URL; paste the URL in a new tab and the same filters apply; "Load more" appends and the count is right.
+- [ ] Search finds a lead by name fragment, by phone digits typed with spaces, and by a word in the message.
+- [ ] Seeded leads say "Auto-scored (rules)", never "AI" or "Gemini".
+- [ ] Demo numbers (`+91 00000 xxxxx`): Call and WhatsApp are disabled with the "Demo number" tag; a lead with a real-looking number opens the phone dialer (`tel:`) and WhatsApp (`wa.me`) on a real phone.
+- [ ] Two browsers, one lead: change it in one, then change it in the other without reloading. The second shows "This lead was updated by someone else" and nothing is overwritten.
+- [ ] Staff login: no Reopen on a lost lead, no Delete, no Form settings in the menu, and `/app/settings/form` shows "not allowed". Owner login: all three are present.
+- [ ] Switch business (admin) and log out: no rows of the previous business flash on screen, even briefly.
+- [ ] Today: awaiting-first-reply is oldest first with ages; "Mark contacted", "Done" and "Snooze" each work in one tap; "Snooze to tomorrow 10:00" really is 10:00 in your time zone.
+- [ ] Board (desktop): each column shows its own count and "Load more"; drag a card to a highlighted column; illegal columns do not highlight and do not accept a drop; dropping on Lost asks for a reason.
+- [ ] Board (real phone, touch): dragging is not needed; every card's "Move to..." opens a list of only the legal moves; moving works and the card changes column.
+- [ ] Board, two browsers: move a card in one, then move the same card in the other. The second card snaps back with "was updated by someone else, so the move was undone".
+- [ ] Keyboard only: "Move to..." opens a dialog, focus lands inside, Escape closes it and focus returns to the button that opened it; the lost-reason and won-value dialogs behave the same.
+- [ ] Screen reader pass (NVDA/VoiceOver/TalkBack): after a move the status message is announced; column headings include counts; status is announced as text, not only colour; dialogs are announced with their titles.
+- [ ] 360 px wide (real phone or DevTools): the inbox, lead detail, Today, board (one column at a time with the column buttons) and form settings have no horizontal scroll; buttons are easy to hit; the bottom bar stays.
+
+## Form settings (slice 8)
+
+- [ ] Owner: toggle "Form is switched on" off; `/f/<key>` shows "not available"; on again, it works.
+- [ ] Change the consent wording: the page says the version will go up; after saving it shows the new version; a new submission stores the new version, an old lead keeps the old one.
+- [ ] Copy snippet and Copy link put the right text on the clipboard (paste it somewhere), in Chrome, Firefox and Safari, and on a phone. If the browser refuses, the fallback message appears and the text can be selected.
+- [ ] Replace form key: the dialog warns embeds will stop; "Replace key" stays disabled until the box is ticked; afterwards the new snippet is shown; the old key's page shows "not available" (same page as a key that never existed).
+- [ ] Paste the new snippet into a WordPress Custom HTML block on a real site: it works.
+
+## Hosted form extras (slices 5 and 6)
+
+- [ ] With `DEMO_MODE=true` the note "Demo form. Please don't enter real personal details." is visible above the submit button and a screen reader reads it; with it off, the note is absent.
+- [ ] Headers on the deployed site (`curl -sI`, three commands in `docs/deploy.md` section 3) match the expected output.
+- [ ] Hindi and Punjabi: a native reader reviews the demo lead messages and the form wording (nothing has been reviewed yet).
+- [ ] Lighthouse (mobile) on the inbox, lead detail, Today, board, form settings and `/f/<key>`: record the scores here: **[not run]**.
+
