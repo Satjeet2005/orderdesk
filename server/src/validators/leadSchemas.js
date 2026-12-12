@@ -3,8 +3,10 @@ import {
   LANGUAGES,
   LEAD_SOURCES,
   LEAD_STATUSES,
+  LOST_REASONS,
   MAX_NOTE_TEXT,
   MAX_TAGS,
+  MAX_WON_VALUE_PAISE,
   URGENCIES,
 } from '../models/Lead.js';
 import { objectIdSchema, paginationShape } from './common.js';
@@ -76,3 +78,31 @@ export const noteBody = z.strictObject({
 });
 
 export const noteParams = z.strictObject({ id: objectIdSchema, noteId: objectIdSchema });
+
+// A move to `lost` needs a reason; a value only makes sense on `won`; the version is mandatory.
+export const transitionBody = z
+  .strictObject({
+    to: z.enum(LEAD_STATUSES),
+    expectedVersion: z.number().int().min(0),
+    lostReason: z.enum(LOST_REASONS).optional(),
+    wonValuePaise: z.number().int().min(0).max(MAX_WON_VALUE_PAISE).optional(),
+  })
+  .superRefine((b, ctx) => {
+    if (b.to === 'lost' && !b.lostReason) {
+      ctx.addIssue({ code: 'custom', path: ['lostReason'], message: 'A lost lead needs a reason' });
+    }
+    if (b.to !== 'lost' && b.lostReason) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['lostReason'],
+        message: 'A reason only applies to lost',
+      });
+    }
+    if (b.to !== 'won' && b.wonValuePaise !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['wonValuePaise'],
+        message: 'A value only applies to won',
+      });
+    }
+  });

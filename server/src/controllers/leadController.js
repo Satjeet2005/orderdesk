@@ -1,5 +1,6 @@
 import { asyncHandler } from '../utils/asyncHandler.js';
 import * as leads from '../services/leadService.js';
+import { transitionLead } from '../services/leadPipeline.js';
 
 export const list = asyncHandler(async (req, res) => {
   res.json(await leads.listLeads(req.user, req.params.id, req.query));
@@ -26,4 +27,7 @@ export const removeNote = asyncHandler(async (req, res) => {
 });
 export const remove = asyncHandler(async (req, res) => {
   res.json(await leads.deleteLead(req.user, req.params.id));
+});
+export const transition = asyncHandler(async (req, res) => {
+  res.json({ lead: await transitionLead(req.user, req.params.id, req.body) });
 });

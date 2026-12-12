@@ -8,6 +8,7 @@ import {
   listLeadsQuery,
   noteBody,
   noteParams,
+  transitionBody,
   updateLeadBody,
 } from '../validators/leadSchemas.js';
 import * as lead from '../controllers/leadController.js';
@@ -66,6 +67,15 @@ export function createLeadRouter() {
     ...auth,
     validate({ params: idParams, query: emptyQuery, body: updateLeadBody }),
     lead.update,
+  );
+  defineRoute(
+    router,
+    'post',
+    '/leads/:id/transition',
+    work,
+    ...auth,
+    validate({ params: idParams, query: emptyQuery, body: transitionBody }),
+    lead.transition,
   );
   defineRoute(
     router,

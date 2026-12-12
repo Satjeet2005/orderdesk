@@ -23,6 +23,9 @@ export function createStateMachine({
   model,
   toDto = (doc) => doc,
   notFound = () => new AppError('NOT_FOUND', 'Not found'),
+  // Called once after a move was written (never on a conflict or a refusal), with the status the
+  // document had before. For follow-up writes that depend on the move, such as first-response time.
+  afterMove,
 }) {
   const invalid = (from, to) =>
     new AppError('INVALID_TRANSITION', `Cannot move from ${from} to ${to}`);
@@ -82,7 +85,10 @@ export function createStateMachine({
           { new: true },
         )
         .lean();
-      if (updated) return toDto(updated);
+      if (updated) {
+        await afterMove?.({ from: doc.status, to, updated, actor });
+        return toDto(updated);
+      }
     }
     throw new AppError('CONFLICT', 'Record is being updated by someone else, please retry');
   }

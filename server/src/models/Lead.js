@@ -34,6 +34,9 @@ export const ACTIVITY_TYPES = [
 
 export const TIMELINES = ['immediate', 'within_3_months', 'later', 'unknown'];
 
+// Sane ceiling for a won deal: 100 crore rupees, in paise.
+export const MAX_WON_VALUE_PAISE = 100 * 10_000_000 * 100;
+
 export const MAX_NOTES = 200;
 export const MAX_NOTE_TEXT = 1000;
 export const MAX_TAGS = 10;

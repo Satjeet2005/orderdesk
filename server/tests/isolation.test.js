@@ -129,6 +129,12 @@ const TABLE = {
     forbidden: [],
     watch: () => Lead.countDocuments({ tags: 'isolation-tag' }),
   },
+  'POST /api/v1/leads/:id/transition': {
+    resource: 'lead',
+    body: { to: 'contacted', expectedVersion: 0 },
+    forbidden: [],
+    watch: () => Lead.countDocuments({ status: { $ne: 'new' } }),
+  },
   'DELETE /api/v1/leads/:id': {
     resource: 'lead',
     forbidden: [{ actor: 'staffA1', target: 'leadA1' }],

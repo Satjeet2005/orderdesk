@@ -258,3 +258,52 @@ describe('stateMachine: concurrency', () => {
     expect([saved.status, saved.version, saved.statusHistory.length]).toEqual(['review', 0, 0]);
   });
 });
+
+describe('afterMove hook', () => {
+  const calls = [];
+  const hooked = createStateMachine({
+    table: TABLE,
+    model: Doc,
+    toDto: (d) => ({ id: String(d._id), status: d.status, version: d.version }),
+    notFound: () => new AppError('NOT_FOUND', 'Doc not found'),
+    afterMove: async (info) => {
+      calls.push(info);
+    },
+  });
+  const hmove = (doc, to, who, extra = {}) =>
+    hooked.transition({ id: doc._id, to, actor: who, scope: { tenant: 'A' }, ...extra });
+
+  beforeEach(() => {
+    calls.length = 0;
+  });
+
+  it('runs once after a successful move, with the status BEFORE the move and the updated document', async () => {
+    const doc = await make({ status: 'draft' });
+    await hmove(doc, 'review', actor('editor'));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ from: 'draft', to: 'review', actor: actor('editor') });
+    expect(calls[0].updated.status).toBe('review');
+    expect(calls[0].updated.version).toBe(1);
+  });
+
+  it('never runs for a refused move, a missing document or a stale version', async () => {
+    const doc = await make({ status: 'draft' });
+    await hmove(doc, 'published', actor('admin')).catch(() => {}); // invalid
+    await hmove(doc, 'archived', actor('viewer')).catch(() => {}); // forbidden
+    await hmove(doc, 'review', actor('editor'), { expectedVersion: 5 }).catch(() => {}); // stale
+    await hooked
+      .transition({
+        id: new mongoose.Types.ObjectId(),
+        to: 'review',
+        actor: actor('editor'),
+        scope: { tenant: 'A' },
+      })
+      .catch(() => {});
+    expect(calls).toHaveLength(0);
+  });
+
+  it('a machine without the hook behaves exactly as before', async () => {
+    const doc = await make({ status: 'draft' });
+    await expect(move(doc, 'review', actor('editor'))).resolves.toMatchObject({ status: 'review' });
+  });
+});

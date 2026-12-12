@@ -43,6 +43,7 @@ async function peopleFor(lead) {
 async function detail(user, lead, now = new Date()) {
   return toLeadDto(lead, { user, people: await peopleFor(lead), now });
 }
+export const getLeadDetail = detail;
 
 // An assignee must be an ACTIVE user of the lead's own business. A nonexistent user, a user of
 // another business and an inactive one all give the same answer.
