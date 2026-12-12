@@ -89,3 +89,11 @@ before calling a sprint done. Record the date and the commit.
 - [ ] Hindi and Punjabi: a native reader reviews the demo lead messages and the form wording (nothing has been reviewed yet).
 - [ ] Lighthouse (mobile) on the inbox, lead detail, Today, board, form settings and `/f/<key>`: record the scores here: **[not run]**.
 
+## Add lead (slice 11)
+
+- [ ] Staff, owner and admin (with a business chosen) can open "Add lead" from the inbox; on a 360 px phone the dialog fits, the keyboard does not hide the field being typed in, and the buttons are easy to hit.
+- [ ] Add a lead with a phone number typed with spaces (98765 43210): it appears at the top of the inbox with no refresh, labelled "Added by hand (Walk-in)" (or the channel you chose).
+- [ ] Add a second lead with the same number: the confirmation says "Linked to an earlier enquiry from the same contact" and the link opens the first one; the inbox row shows "Possible duplicate".
+- [ ] Switch off Wi-Fi, press "Add lead", switch it on, press again: exactly one lead exists (look in the inbox).
+- [ ] Screen reader: the confirmation is announced after the dialog closes; field errors are read with the field.
+

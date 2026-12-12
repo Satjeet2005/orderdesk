@@ -4,9 +4,11 @@ import {
   LEAD_SOURCES,
   LEAD_STATUSES,
   LOST_REASONS,
+  MANUAL_CHANNELS,
   MAX_NOTE_TEXT,
   MAX_TAGS,
   MAX_WON_VALUE_PAISE,
+  TIMELINES,
   URGENCIES,
 } from '../models/Lead.js';
 import { objectIdSchema, paginationShape } from './common.js';
@@ -52,6 +54,18 @@ export const createLeadBody = z.strictObject({
   }),
   message: blankToUndefined(z.string().trim().max(2000)),
   assignedTo: objectIdSchema.nullable().optional(),
+  // How it reached the business (the lead's source stays "manual"), and what the person said.
+  channel: blankToUndefined(z.enum(MANUAL_CHANNELS)),
+  budget: blankToUndefined(z.string().trim().max(40)),
+  timeline: blankToUndefined(z.enum(TIMELINES)),
+});
+
+// Optional: lets the screen retry a lost response without making a second lead (stored as externalId).
+export const createLeadHeaders = z.looseObject({
+  'idempotency-key': z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{8,64}$/, 'Idempotency-Key must be 8 to 64 URL-safe characters')
+    .optional(),
 });
 
 const tags = z

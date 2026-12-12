@@ -39,6 +39,7 @@ export function makeLead(
     id: `l${n}`,
     businessId: 'b1',
     source: 'web_form',
+    manualChannel: null,
     status,
     version: 0,
     contact: {

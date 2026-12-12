@@ -11,6 +11,8 @@ export const STATUSES = [
 export type LeadStatus = (typeof STATUSES)[number];
 
 export const SOURCES = ['web_form', 'meta_ads_sim', 'csv_import', 'manual', 'voice_note'] as const;
+export const MANUAL_CHANNELS = ['phone', 'walk_in', 'whatsapp', 'other'] as const;
+export type ManualChannel = (typeof MANUAL_CHANNELS)[number];
 export type LeadSource = (typeof SOURCES)[number];
 
 export const LOST_REASONS = [
@@ -44,6 +46,8 @@ export interface LeadSummary {
   id: string;
   businessId: string;
   source: LeadSource;
+  /** How a hand-added lead reached the business; null for every other source. */
+  manualChannel: ManualChannel | null;
   status: LeadStatus;
   version: number;
   contact: LeadContact;

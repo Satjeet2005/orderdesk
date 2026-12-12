@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Lead, LEAD_SOURCES, MAX_MESSAGE, TIMELINES } from '../models/Lead.js';
+import { Lead, LEAD_SOURCES, MANUAL_CHANNELS, MAX_MESSAGE, TIMELINES } from '../models/Lead.js';
 import { AppError } from '../utils/AppError.js';
 import { normalizePhone } from '../utils/phone.js';
 import { evaluateSpam } from './spamRules.js';
@@ -31,6 +31,7 @@ const attributionInput = z
 const intakeInput = z.object({
   source: z.enum(LEAD_SOURCES),
   externalId: z.string().trim().min(1).max(128).optional(),
+  manualChannel: z.enum(MANUAL_CHANNELS).optional(),
   contact: z.object({
     name: z.string().trim().min(1).max(80),
     phone: z.string().max(60).optional(),
@@ -114,6 +115,7 @@ export async function createLead({ scope, now = new Date(), ...input }) {
     businessId,
     source: data.source,
     externalId: data.externalId,
+    manualChannel: data.source === 'manual' ? data.manualChannel : undefined,
     attribution: compact(data.attribution),
     contact: compact({
       name: data.contact.name,

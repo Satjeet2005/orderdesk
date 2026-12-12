@@ -5,6 +5,7 @@ import { emptyBody, emptyQuery } from '../validators/authSchemas.js';
 import { idParams } from '../validators/common.js';
 import {
   createLeadBody,
+  createLeadHeaders,
   listLeadsQuery,
   noteBody,
   noteParams,
@@ -37,7 +38,12 @@ export function createLeadRouter() {
     '/businesses/:id/leads',
     work,
     ...auth,
-    validate({ params: idParams, query: emptyQuery, body: createLeadBody }),
+    validate({
+      params: idParams,
+      query: emptyQuery,
+      body: createLeadBody,
+      headers: createLeadHeaders,
+    }),
     lead.create,
   );
   defineRoute(

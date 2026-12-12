@@ -219,8 +219,11 @@ export async function createManualLead(user, businessId, input) {
   const { lead, created } = await createLead({
     scope: { agencyId: business.agencyId, businessId: business._id },
     source: 'manual',
+    externalId: input.idempotencyKey,
+    manualChannel: input.channel,
     contact: input.contact,
     message: input.message,
+    formAnswers: { budget: input.budget, timeline: input.timeline },
     createdBy: user.id,
     assignedTo: input.assignedTo ?? null,
   });

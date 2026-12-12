@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import mongoose from 'mongoose';
+import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { Lead, MAX_NOTES } from '../src/models/Lead.js';
 import { LeadTombstone } from '../src/models/LeadTombstone.js';
@@ -88,6 +89,7 @@ describe('GET /businesses/:id/leads: scope and shape', () => {
         'id',
         'isSpam',
         'language',
+        'manualChannel',
         'messagePreview',
         'nextFollowUpAt',
         'source',
@@ -385,6 +387,100 @@ describe('POST /businesses/:id/leads (manual)', () => {
     const first = await api('post', `/businesses/${w.a1._id}/leads`, w.ownerA1, body);
     const second = await api('post', `/businesses/${w.a1._id}/leads`, w.ownerA1, body);
     expect(second.body.lead.duplicateOf).toBe(first.body.lead.id);
+  });
+
+  it('keeps how it arrived and what the person said (channel, budget, timeline), and nothing else changes', async () => {
+    const res = await api('post', `/businesses/${w.a1._id}/leads`, w.staffA1, {
+      ...body,
+      channel: 'walk_in',
+      budget: '50-60 lakh',
+      timeline: 'within_3_months',
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.lead).toMatchObject({
+      source: 'manual',
+      manualChannel: 'walk_in',
+      formAnswers: { budget: '50-60 lakh', timeline: 'within_3_months' },
+    });
+    const plain = await api('post', `/businesses/${w.a1._id}/leads`, w.staffA1, {
+      contact: { name: 'No Extras', phone: '9811122244' },
+    });
+    expect(plain.body.lead).toMatchObject({ manualChannel: null, formAnswers: null });
+    // an empty field is "not given", as on the public form
+    const blank = await api('post', `/businesses/${w.a1._id}/leads`, w.staffA1, {
+      contact: { name: 'Blank Extras', phone: '9811122255' },
+      channel: '',
+      budget: '',
+      timeline: '',
+    });
+    expect(blank.status).toBe(201);
+    expect(blank.body.lead).toMatchObject({ manualChannel: null, formAnswers: null });
+  });
+
+  it('rejects a channel, timeline or budget that is not allowed', async () => {
+    for (const extra of [
+      { channel: 'carrier_pigeon' },
+      { channel: 'web_form' },
+      { timeline: 'tomorrow' },
+      { budget: 'x'.repeat(41) },
+      { budget: 5 },
+    ]) {
+      const res = await api('post', `/businesses/${w.a1._id}/leads`, w.ownerA1, {
+        ...body,
+        ...extra,
+      });
+      expect(res.status).toBe(400);
+    }
+    expect(await Lead.countDocuments()).toBe(0);
+  });
+
+  describe('Idempotency-Key (a retry after a lost response)', () => {
+    const send = (actor, key, businessId = w.a1._id, b = body) => {
+      const req = request(app)
+        .post(`/api/v1/businesses/${businessId}/leads`)
+        .set('Authorization', actor.authHeader);
+      if (key) req.set('Idempotency-Key', key);
+      return req.send(b);
+    };
+
+    it('the same key returns the SAME lead (200) and creates nothing more', async () => {
+      const first = await send(w.ownerA1, 'retry-key-0001');
+      expect(first.status).toBe(201);
+      const second = await send(w.ownerA1, 'retry-key-0001');
+      expect(second.status).toBe(200);
+      expect(second.body.lead.id).toBe(first.body.lead.id);
+      expect(second.body.lead.duplicateOf).toBeNull(); // a retry is not "a duplicate of itself"
+      expect(await Lead.countDocuments()).toBe(1);
+    });
+
+    it('five parallel sends with one key make exactly one lead', async () => {
+      const all = await Promise.all(
+        Array.from({ length: 5 }, () => send(w.ownerA1, 'race-key-0001')),
+      );
+      expect(all.filter((r) => r.status === 201)).toHaveLength(1);
+      expect(all.filter((r) => r.status === 200)).toHaveLength(4);
+      expect(await Lead.countDocuments()).toBe(1);
+    });
+
+    it('a different key with the same number is a new lead linked as a duplicate', async () => {
+      const first = await send(w.ownerA1, 'key-aaaaaaaa-1');
+      const second = await send(w.ownerA1, 'key-bbbbbbbb-2');
+      expect(second.status).toBe(201);
+      expect(second.body.lead.duplicateOf).toBe(first.body.lead.id);
+    });
+
+    it('the same key in another business is a different lead', async () => {
+      await send(w.ownerA1, 'shared-key-0001');
+      const other = await send(w.ownerA2, 'shared-key-0001', w.a2._id);
+      expect(other.status).toBe(201);
+      expect(await Lead.countDocuments()).toBe(2);
+    });
+
+    it('a malformed key is a 400; no key is fine', async () => {
+      expect((await send(w.ownerA1, 'short')).status).toBe(400);
+      expect((await send(w.ownerA1, 'has spaces in it!')).status).toBe(400);
+      expect((await send(w.ownerA1, undefined)).status).toBe(201);
+    });
   });
 
   it('can assign to an active member of the business, nobody else', async () => {

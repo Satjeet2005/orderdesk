@@ -1,12 +1,16 @@
 import { useEffect, useId, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { PageLoading } from '../components/PageLoading';
 import { useSelectedBusiness } from '../features/app/useSelectedBusiness';
+import { AddLeadDialog } from '../features/leads/AddLeadDialog';
 import { LeadRow } from '../features/leads/LeadRow';
 import { flattenPages, useLeadList, useTeam } from '../features/leads/hooks';
 import { activeFilterCount, useInboxFilters } from '../features/leads/inboxFilters';
 import { SOURCE_LABEL, STATUS_LABEL } from '../features/leads/labels';
 import { SOURCES, STATUSES, type LeadSource, type LeadStatus } from '../features/leads/types';
 import { getApiError } from '../lib/apiError';
+import { BUSINESS_PARAM } from '../features/app/useSelectedBusiness';
+import type { LeadSummary } from '../features/leads/types';
 import { useNow } from '../lib/useNow';
 
 const control = 'min-h-[44px] rounded-md border border-gray-400 bg-white px-3 py-2 text-base';
@@ -40,6 +44,10 @@ export function InboxPage() {
   const total = query.data?.pages[0]?.meta.total;
   const names = useMemo(() => new Map((team.data ?? []).map((m) => [m.id, m.name])), [team.data]);
   const now = useNow();
+  const [adding, setAdding] = useState(false);
+  const [addedAny, setAdded] = useState<{ lead: LeadSummary; created: boolean } | null>(null);
+  // A confirmation belongs to the business it was made in.
+  const added = addedAny?.lead.businessId === businessId ? addedAny : null;
 
   if (!businessId) {
     return (
@@ -55,7 +63,57 @@ export function InboxPage() {
 
   return (
     <section>
-      <h1 className="text-2xl font-semibold">Inbox</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold">Inbox</h1>
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className="min-h-[44px] rounded-md bg-orange-700 px-4 py-2 font-medium text-white hover:bg-orange-800"
+        >
+          Add lead
+        </button>
+      </div>
+
+      {/* A live region that is always in the page, so a screen reader announces what is put in it. */}
+      <div role="status" aria-live="polite">
+        {added && (
+          <div className="mt-3 rounded-md border border-green-300 bg-green-50 p-3 text-sm text-green-900">
+            <p>
+              {added.created ? 'Lead added' : 'That lead was already added'}:{' '}
+              <Link
+                className="font-semibold underline"
+                to={`/app/leads/${added.lead.id}${canSwitch ? `?${BUSINESS_PARAM}=${added.lead.businessId}` : ''}`}
+              >
+                {added.lead.contact.name}
+              </Link>
+              .
+            </p>
+            {added.lead.duplicateOf && (
+              <p className="mt-1">
+                Linked to an earlier enquiry from the same contact.{' '}
+                <Link
+                  className="font-semibold underline"
+                  to={`/app/leads/${added.lead.duplicateOf}${canSwitch ? `?${BUSINESS_PARAM}=${added.lead.businessId}` : ''}`}
+                >
+                  See the earlier enquiry
+                </Link>
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+
+      {adding && (
+        <AddLeadDialog
+          key={businessId}
+          businessId={businessId}
+          onClose={() => setAdding(false)}
+          onCreated={(result) => {
+            setAdded(result);
+            setAdding(false);
+          }}
+        />
+      )}
 
       <form
         role="search"

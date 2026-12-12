@@ -6,6 +6,7 @@ import type {
   LeadStatus,
   LeadSummary,
   LostReason,
+  ManualChannel,
   TeamMember,
 } from './types';
 
@@ -116,4 +117,37 @@ export interface TodayData {
 export async function getToday(businessId: string): Promise<TodayData> {
   const { data } = await http.get<TodayData>(`/businesses/${businessId}/leads/today`);
   return data;
+}
+
+// ---- add a lead by hand ------------------------------------------------------------------------
+export interface NewLeadInput {
+  name: string;
+  phone: string;
+  email: string;
+  message: string;
+  channel: ManualChannel;
+  budget: string;
+  timeline: '' | 'immediate' | 'within_3_months' | 'later' | 'unknown';
+}
+
+/** One key per attempt: a retry after a lost answer returns the same lead instead of a second one. */
+export function newLeadKey(): string {
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  return `m-${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
+}
+
+export async function createLead(businessId: string, input: NewLeadInput, idempotencyKey: string) {
+  const body = {
+    contact: { name: input.name, phone: input.phone, email: input.email },
+    message: input.message,
+    channel: input.channel,
+    budget: input.budget,
+    timeline: input.timeline,
+  };
+  const res = await http.post<{ lead: LeadSummary }>(`/businesses/${businessId}/leads`, body, {
+    headers: { 'Idempotency-Key': idempotencyKey },
+  });
+  // 201: new. 200: the server recognised the key and returned the lead it already had.
+  return { lead: res.data.lead, created: res.status === 201 };
 }

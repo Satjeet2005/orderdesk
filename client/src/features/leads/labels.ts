@@ -1,4 +1,4 @@
-import type { LeadAiSummary, LeadSource, LeadStatus, LostReason } from './types';
+import type { LeadAiSummary, LeadSource, LeadStatus, LostReason, ManualChannel } from './types';
 
 export const STATUS_LABEL: Record<LeadStatus, string> = {
   new: 'New',
@@ -17,6 +17,19 @@ export const SOURCE_LABEL: Record<LeadSource, string> = {
   manual: 'Added by hand',
   voice_note: 'Voice note',
 };
+
+export const MANUAL_CHANNEL_LABEL: Record<ManualChannel, string> = {
+  phone: 'Phone call',
+  walk_in: 'Walk-in',
+  whatsapp: 'WhatsApp',
+  other: 'Other',
+};
+
+/** "Website form", or "Added by hand (Walk-in)" when we know how it arrived. */
+export const sourceText = (lead: { source: LeadSource; manualChannel: ManualChannel | null }) =>
+  lead.source === 'manual' && lead.manualChannel
+    ? `${SOURCE_LABEL.manual} (${MANUAL_CHANNEL_LABEL[lead.manualChannel]})`
+    : SOURCE_LABEL[lead.source];
 
 export const LOST_REASON_LABEL: Record<LostReason, string> = {
   not_interested: 'Not interested',

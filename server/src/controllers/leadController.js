@@ -13,8 +13,11 @@ export const today = asyncHandler(async (req, res) => {
   res.json(await leads.todayQueue(req.user, req.params.id));
 });
 export const create = asyncHandler(async (req, res) => {
-  const { lead } = await leads.createManualLead(req.user, req.params.id, req.body);
-  res.status(201).json({ lead });
+  const { lead, created } = await leads.createManualLead(req.user, req.params.id, {
+    ...req.body,
+    idempotencyKey: req.validatedHeaders?.['idempotency-key'],
+  });
+  res.status(created ? 201 : 200).json({ lead }); // 200: a replay of the same Idempotency-Key
 });
 export const get = asyncHandler(async (req, res) => {
   res.json({ lead: await leads.getLead(req.user, req.params.id) });

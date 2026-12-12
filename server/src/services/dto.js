@@ -75,6 +75,7 @@ export const toLeadSummaryDto = (lead) => ({
   id: String(lead._id),
   businessId: String(lead.businessId),
   source: lead.source,
+  manualChannel: lead.manualChannel ?? null,
   status: lead.status,
   version: lead.version,
   contact: toContactDto(lead.contact),

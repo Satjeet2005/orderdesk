@@ -1,6 +1,7 @@
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import {
+  createLead,
   DEFAULT_FILTERS,
   getLead,
   getToday,
@@ -8,6 +9,7 @@ import {
   listTeam,
   PAGE_SIZE,
   type LeadFilters,
+  type NewLeadInput,
 } from './api';
 import type { LeadStatus, LeadSummary } from './types';
 
@@ -117,5 +119,15 @@ export function useToday(businessId: string | null) {
     staleTime: 0,
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
+  });
+}
+
+/** Adds a lead by hand, then refreshes THIS business's lists, board and Today (never another's). */
+export function useCreateLead(businessId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ input, key }: { input: NewLeadInput; key: string }) =>
+      createLead(businessId, input, key),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['leads', businessId] }),
   });
 }

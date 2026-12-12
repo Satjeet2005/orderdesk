@@ -9,7 +9,7 @@ import { ContactActions } from '../features/leads/ContactActions';
 import { ConfirmDialog, LostReasonDialog, WonValueDialog } from '../features/leads/dialogs';
 import { leadKeys, useLeadDetail, useTeam } from '../features/leads/hooks';
 import { ScoreChip, StatusBadge, Tag } from '../features/leads/LeadBadges';
-import { moveLabel, SOURCE_LABEL, STATUS_LABEL } from '../features/leads/labels';
+import { moveLabel, sourceText, STATUS_LABEL } from '../features/leads/labels';
 import { canDeleteLeads } from '../features/leads/permissions';
 import { Timeline } from '../features/leads/Timeline';
 import type { LeadDetail, LeadStatus, LostReason } from '../features/leads/types';
@@ -188,7 +188,7 @@ export function LeadDetailPage() {
           {l.isSpam && <Tag>Spam</Tag>}
         </div>
         <p className="mt-1 text-sm text-gray-700">
-          {SOURCE_LABEL[l.source]} · received {formatDateTime(l.createdAt)}
+          {sourceText(l)} · received {formatDateTime(l.createdAt)}
         </p>
         {l.duplicateOf && (
           <p className="mt-1 text-sm">

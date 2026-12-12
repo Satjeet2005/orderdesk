@@ -33,6 +33,8 @@ export const ACTIVITY_TYPES = [
 ];
 
 export const TIMELINES = ['immediate', 'within_3_months', 'later', 'unknown'];
+// How a MANUAL lead reached the business (source stays 'manual'). Unset for every other source.
+export const MANUAL_CHANNELS = ['phone', 'walk_in', 'whatsapp', 'other'];
 
 // Sane ceiling for a won deal: 100 crore rupees, in paise.
 export const MAX_WON_VALUE_PAISE = 100 * 10_000_000 * 100;
@@ -96,6 +98,7 @@ const leadSchema = new mongoose.Schema(
     agencyId: { type: ObjectId, ref: 'Agency', required: true },
     businessId: { type: ObjectId, ref: 'Business', required: true },
     source: { type: String, enum: LEAD_SOURCES, required: true },
+    manualChannel: { type: String, enum: MANUAL_CHANNELS },
     // Dedupe key per source. Must stay UNSET (never null) when absent: the unique index below
     // is partial on "externalId exists".
     externalId: { type: String, maxlength: 128 },

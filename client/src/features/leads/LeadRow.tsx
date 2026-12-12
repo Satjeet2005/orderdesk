@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { formatAge, formatDuration } from '../../lib/time';
 import { BUSINESS_PARAM } from '../app/useSelectedBusiness';
 import { ScoreChip, StatusBadge, Tag } from './LeadBadges';
-import { SOURCE_LABEL } from './labels';
+import { sourceText } from './labels';
 import type { LeadSummary } from './types';
 
 interface LeadRowProps {
@@ -46,7 +46,7 @@ export function LeadRow({ lead, assigneeName, carryBusiness, now }: LeadRowProps
           {lead.messagePreview || 'No message'}
         </p>
         <p className="mt-1 text-xs text-gray-700">
-          {SOURCE_LABEL[lead.source]} · {formatAge(lead.createdAt, now)} ·{' '}
+          {sourceText(lead)} · {formatAge(lead.createdAt, now)} ·{' '}
           <span className={awaiting ? 'font-semibold text-red-800' : ''}>
             {responseState(lead, now)}
           </span>{' '}

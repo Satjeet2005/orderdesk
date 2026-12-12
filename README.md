@@ -50,6 +50,7 @@ A lead enters from the hosted or embedded enquiry form, or is typed in by hand. 
 - Multi-tenant accounts (agency → businesses → leads), three roles, forced first-login password change.
 - A hosted enquiry form (`/f/<key>`) and a one-line embed snippet (`embed.js`) for any website; consent text with a version; rate limits; a hidden honeypot field.
 - Inbox with filters (status, source, assignee, awaiting reply, spam), search, "Load more" paging and shareable URLs.
+- "Add lead" for an enquiry that arrived by phone, walk-in or WhatsApp: duplicate-linked, safe to retry.
 - Lead detail: notes, call log, assignment, follow-ups, timeline, duplicate link, spam toggle.
 - Today queue and a pipeline board (drag, or a "Move to..." menu that works everywhere).
 - Form settings for owners: switch on/off, consent wording, copy-able embed snippet, key rotation with a confirm step.
