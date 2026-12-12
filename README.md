@@ -74,4 +74,4 @@ Deployment: see [docs/deploy.md](docs/deploy.md). Manual checks: [docs/qa-checkl
 
 ## Engineering notes
 
-TODO: `docs/engineering-notes.md` (architecture, data model, tenancy and the isolation suite, state machine, auth design, security checklist). The product spec is [docs/PRD.md](docs/PRD.md).
+See [docs/engineering-notes.md](docs/engineering-notes.md) (in progress). TODO: architecture, data model, tenancy and the isolation suite, state machine, auth design, security checklist). The product spec is [docs/PRD.md](docs/PRD.md).

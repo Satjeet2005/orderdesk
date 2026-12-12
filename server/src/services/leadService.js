@@ -263,11 +263,32 @@ export async function addNote(user, id, { type, text }) {
   assertCapability(user, 'leads:work');
 
   const at = new Date();
-  const note = { _id: new mongoose.Types.ObjectId(), type, text, by: user.id, at };
-  const res = await Lead.updateOne(
-    { ...leadScope(user, lead._id), [`notes.${MAX_NOTES - 1}`]: { $exists: false } },
-    { $push: { notes: note } },
-  );
+  const note = {
+    _id: new mongoose.Types.ObjectId(),
+    type,
+    text,
+    by: new mongoose.Types.ObjectId(user.id),
+    at,
+  };
+  // The cap is part of the filter ("no note at index 199"), so it holds under any concurrency.
+  const filter = { ...leadScope(user, lead._id), [`notes.${MAX_NOTES - 1}`]: { $exists: false } };
+
+  // A call appends the note AND sets firstResponseAt in ONE atomic pipeline update: `$ifNull`
+  // keeps an existing value, so the first call (or move out of new) wins and nothing can be
+  // half-written. `$literal` stops a note text starting with "$" being read as a field path.
+  const update =
+    type === 'call'
+      ? [
+          {
+            $set: {
+              notes: { $concatArrays: [{ $ifNull: ['$notes', []] }, [{ $literal: note }]] },
+              firstResponseAt: { $ifNull: ['$firstResponseAt', { $literal: at }] },
+            },
+          },
+        ]
+      : { $push: { notes: note } };
+
+  const res = await Lead.updateOne(filter, update);
   if (res.matchedCount === 0) {
     // The lead was found a moment ago, so a miss means it is full (or was erased meanwhile).
     if (!(await Lead.exists(leadScope(user, lead._id)))) throw leadNotFound();
@@ -276,7 +297,6 @@ export async function addNote(user, id, { type, text }) {
       `A lead can hold at most ${MAX_NOTES} notes and calls`,
     );
   }
-  if (type === 'call') await markFirstResponse(leadScope(user, lead._id), at);
   return detail(user, await Lead.findOne(leadScope(user, lead._id)).lean());
 }
 

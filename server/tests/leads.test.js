@@ -614,6 +614,29 @@ describe('notes and call logs', () => {
     expect(call2.body.lead.notes).toHaveLength(3);
   });
 
+  it('text that looks like a field path or an operator is stored literally, for notes and calls', async () => {
+    const lead = await mk(w.a1);
+    for (const [type, text] of [
+      ['call', '$firstResponseAt'],
+      ['call', '$$ROOT'],
+      ['note', '$notes'],
+      ['call', '{"$set": {"status": "won"}}'],
+    ]) {
+      expect(
+        (await api('post', `/leads/${lead._id}/notes`, w.staffA1, { type, text })).status,
+      ).toBe(201);
+    }
+    const stored = await Lead.findById(lead._id).lean();
+    expect(stored.notes.map((x) => x.text)).toEqual([
+      '$firstResponseAt',
+      '$$ROOT',
+      '$notes',
+      '{"$set": {"status": "won"}}',
+    ]);
+    expect(stored.status).toBe('new');
+    expect(stored.firstResponseAt).toBeInstanceOf(Date);
+  });
+
   it('logging a call does not change the status', async () => {
     const lead = await mk(w.a1);
     const res = await api('post', `/leads/${lead._id}/notes`, w.staffA1, {
