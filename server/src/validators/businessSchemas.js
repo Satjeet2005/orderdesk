@@ -57,3 +57,18 @@ export const updateBusinessBody = z
   .refine((body) => Object.keys(body).length > 0, 'Send at least one field to change');
 
 export const listBusinessesQuery = z.strictObject({ ...paginationShape });
+
+// Form settings. `consentText: null` goes back to the default wording.
+export const updateFormBody = z
+  .strictObject({
+    isEnabled: z.boolean().optional(),
+    askBudget: z.boolean().optional(),
+    askTimeline: z.boolean().optional(),
+    consentText: z.string().trim().min(10).max(400).nullable().optional(),
+  })
+  .refine((b) => Object.keys(b).length > 0, 'Send at least one field to change');
+
+// Rotating breaks every link and embed that uses the old key, so it must be asked for explicitly.
+export const rotateKeyBody = z.strictObject({
+  confirmRotate: z.literal(true, 'Set confirmRotate to true to replace the form key'),
+});

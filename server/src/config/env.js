@@ -15,6 +15,12 @@ const schema = z.object({
     .string()
     .min(16, 'FORM_TOKEN_SECRET must be at least 16 characters')
     .optional(),
+  // Where the client app is served. Used to build the hosted form link and the embed snippet.
+  PUBLIC_APP_URL: z
+    .string()
+    .url()
+    .default('http://localhost:5173')
+    .transform((v) => v.replace(/\/+$/, '')),
   PUBLIC_FORM_RATE_PER_HOUR: z.coerce.number().int().positive().default(20),
   APP_NAME: z.string().min(1).default('Jawab'),
   // z.coerce.boolean would treat the string "false" as true, so spell it out.

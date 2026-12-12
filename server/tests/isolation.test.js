@@ -113,6 +113,29 @@ const TABLE = {
       }),
   },
 
+  // ---- form settings: owner/admin only
+  'GET /api/v1/businesses/:id/form': {
+    resource: 'business',
+    forbidden: [{ actor: 'staffA1', target: 'a1' }],
+  },
+  'PATCH /api/v1/businesses/:id/form': {
+    resource: 'business',
+    body: { askBudget: false, consentText: 'Isolation consent wording.' },
+    forbidden: [{ actor: 'staffA1', target: 'a1' }],
+    watch: () => Business.countDocuments({ 'form.consentText': 'Isolation consent wording.' }),
+  },
+  'POST /api/v1/businesses/:id/form/rotate-key': {
+    resource: 'business',
+    body: { confirmRotate: true },
+    forbidden: [{ actor: 'staffA1', target: 'a1' }],
+    watch: async (w) =>
+      (
+        await Business.find({ _id: { $in: [w.a1._id, w.a2._id, w.b1._id] } })
+          .sort({ _id: 1 })
+          .lean()
+      ).map((b) => b.form.publicKey),
+  },
+
   // ---- leads (Sprint 1). Business-level routes name a business; single-lead routes name a lead.
   'GET /api/v1/businesses/:id/leads': { resource: 'business', forbidden: [] },
   'POST /api/v1/businesses/:id/leads': {

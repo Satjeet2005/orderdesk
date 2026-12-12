@@ -6,9 +6,10 @@ import { createApp } from '../src/app.js';
 import { Agency } from '../src/models/Agency.js';
 import { Business } from '../src/models/Business.js';
 import { User } from '../src/models/User.js';
+import { Lead } from '../src/models/Lead.js';
+import { LeadTombstone } from '../src/models/LeadTombstone.js';
 import { readFileSync } from 'node:fs';
-import { runSeed, parseSeedArgs, maskHost, SeedError, LEADS_NOTICE } from '../scripts/seed.js';
-import { logger } from '../src/utils/logger.js';
+import { runSeed, parseSeedArgs, maskHost, SeedError, DEFAULT_LEADS } from '../scripts/seed.js';
 import { createRng } from '../scripts/seedRng.js';
 import { DEMO_PASSWORD } from '../scripts/seedData.js';
 import { startDb, stopDb, clearDb } from './helpers/db.js';
@@ -20,7 +21,7 @@ const DAY = 24 * 60 * MIN;
 const app = createApp();
 
 // bcrypt cost 4 keeps the suite fast; production seeding uses the default cost 10.
-const seed = (options = {}) => runSeed({ anchor: ANCHOR, bcryptCost: 4, ...options });
+const seed = (options = {}) => runSeed({ now: ANCHOR, leads: 0, bcryptCost: 4, ...options });
 const snapshot = async () => JSON.stringify({ users: await User.find().sort({ email: 1 }).lean() });
 
 beforeAll(async () => {
@@ -168,7 +169,7 @@ describe('seed: determinism, idempotency and reset', () => {
   it('a different anchor produces different timestamps', async () => {
     await seed();
     const first = await snapshot();
-    await seed({ reset: true, yes: true, anchor: new Date(ANCHOR.getTime() + DAY) });
+    await seed({ reset: true, yes: true, now: new Date(ANCHOR.getTime() + DAY) });
     expect(await snapshot()).not.toBe(first);
   });
 
@@ -229,11 +230,11 @@ describe('seed: guards and arguments', () => {
     expect(await User.countDocuments()).toBe(5);
   });
 
-  it('rejects invalid --leads and --anchor values', async () => {
+  it('rejects invalid --leads and --now values', async () => {
     for (const leads of [-1, 1.5, Number.NaN, 10_001]) {
       await expect(seed({ leads })).rejects.toThrow(/--leads/);
     }
-    await expect(seed({ anchor: new Date('not a date') })).rejects.toThrow(/--anchor/);
+    await expect(seed({ now: new Date('not a date') })).rejects.toThrow(/--now/);
     expect(await User.countDocuments()).toBe(0);
   });
 
@@ -241,39 +242,59 @@ describe('seed: guards and arguments', () => {
     expect(parseSeedArgs([])).toMatchObject({
       reset: false,
       yes: false,
-      leads: 0,
+      leads: DEFAULT_LEADS,
       allowProduction: false,
     });
+    expect(parseSeedArgs(['--leads', '0']).leads).toBe(0);
     expect(
       parseSeedArgs([
         '--reset',
         '--yes',
         '--leads',
         '50',
-        '--anchor',
+        '--now',
         '2026-06-15T10:30:00Z',
         '--allow-production',
       ]),
-    ).toMatchObject({ reset: true, yes: true, leads: 50, allowProduction: true, anchor: ANCHOR });
+    ).toMatchObject({ reset: true, yes: true, leads: 50, allowProduction: true, now: ANCHOR });
+    expect(parseSeedArgs(['--anchor', '2026-06-15T10:30:00Z']).now).toEqual(ANCHOR); // older name
     expect(() => parseSeedArgs(['--wipe'])).toThrow(SeedError);
     expect(Number.isNaN(parseSeedArgs(['--leads', 'abc']).leads)).toBe(true);
   });
 
-  it('--leads does nothing yet but says so clearly, in the log and in the result', async () => {
-    const warn = vi.spyOn(logger, 'warn');
-    const result = await seed({ leads: 25 });
-    expect(result).toMatchObject({ status: 'seeded', leads: 0 });
-    expect(result.notice).toContain('leads are seeded from Sprint 1');
-    expect(result.notice).toContain('requested 25');
-    expect(warn).toHaveBeenCalledWith({ requested: 25 }, LEADS_NOTICE);
-    expect(await User.countDocuments()).toBe(5); // nothing extra was created
-    warn.mockRestore();
+  it('seeds the requested number of leads, in batches, and reports how long it took', async () => {
+    const result = await seed({ leads: 700 });
+    expect(result).toMatchObject({
+      status: 'seeded',
+      agencies: 1,
+      businesses: 3,
+      users: 5,
+      leads: 700,
+    });
+    expect(typeof result.seconds).toBe('number');
+    expect(await Lead.countDocuments()).toBe(700);
   });
 
-  it('without --leads there is no notice', async () => {
-    const result = await seed();
-    expect(result).toMatchObject({ agencies: 1, businesses: 3, users: 5, leads: 0 });
-    expect(result).not.toHaveProperty('notice');
+  it('--leads 0 seeds tenants only', async () => {
+    expect(await seed()).toMatchObject({ users: 5, leads: 0 });
+    expect(await Lead.countDocuments()).toBe(0);
+  });
+
+  it('reset clears leads and tombstones too; existing leads block a plain re-run', async () => {
+    await seed({ leads: 50 });
+    await LeadTombstone.create({
+      agencyId: new mongoose.Types.ObjectId(),
+      businessId: new mongoose.Types.ObjectId(),
+      source: 'manual',
+      createdAtOriginal: new Date(),
+      deletedAt: new Date(),
+      deletedBy: new mongoose.Types.ObjectId(),
+      reason: 'erasure',
+    });
+    expect(await seed({ leads: 50 })).toMatchObject({ status: 'skipped' });
+    await seed({ leads: 60, reset: true, yes: true });
+    expect(await Lead.countDocuments()).toBe(60);
+    expect(await LeadTombstone.countDocuments()).toBe(0);
   });
 
   it('a failure part-way leaves NOTHING behind, so the next run is not blocked', async () => {

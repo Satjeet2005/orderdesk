@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+
 // Small seeded PRNG (mulberry32): the same seed always yields the same sequence, which is what
 // makes the seed data reproducible. Math.random is deliberately not used anywhere in the seed.
 export function createRng(seed) {
@@ -33,4 +35,11 @@ export function createRng(seed) {
   };
 
   return { next, int, chance, pick, weighted, normal };
+}
+
+// Deterministic ObjectIds, so a re-seed with the same seed and `now` reproduces identical documents.
+export function makeObjectId(rng) {
+  return new mongoose.Types.ObjectId(
+    Buffer.from(Array.from({ length: 12 }, () => rng.int(0, 255))),
+  );
 }
