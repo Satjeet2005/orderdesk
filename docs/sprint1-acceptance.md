@@ -17,17 +17,13 @@ Suites at this commit: server 30 files / 999 tests, client 29 files / 282 tests,
 
 `server/tests/sprint1Flow.test.js` ("form submission -> inbox -> staff moves it -> firstResponseAt once -> other tenants get 404"), HTTP only: owner reads the form key (staff get 403), a visitor submits the public form, the browser replays it (one lead), the lead is in the staff inbox (`awaiting=true`) and on Today with UTM stored, staff moves it to `contacted` (first response set), a call and a later move leave it unchanged, a stale second tab gets 409 and nothing changes, and another business's owner, another agency's owner and another agency's admin get a 404 identical to a missing lead for read and write. Shown failing under two mutations: first response overwritten on a call, and the lead lookup ignoring the tenant filter. One caveat: the submission carries a token legitimately issued 10 s earlier (`issueRenderToken` with an older time) because the test cannot wait 3 s without a clock mock.
 
-## Sprint 1 "Build" items that are missing or partial
+## Sprint 1 "Build" items that were missing or partial (owner's decisions, 2026-12-12)
 
-These are not acceptance criteria, but the PRD lists them as Sprint 1 build:
-
-- **Manual lead creation has an API (`POST /businesses/:id/leads`, tested) but no screen.** Missing in the client.
-- **"AI not enabled yet" is not shown on lead detail.** Seeded leads show "Auto-scored (rules)" instead; the note itself is missing.
-- **Polling refresh:** Today refreshes every 60 s and on tab focus; the inbox and board refetch only on tab focus after 30 s of staleness, not on a timer.
-- **Form settings "preview":** an "Open the hosted form" link, not an inline preview.
-- **First deploy:** not done (criterion 6).
-
-Decision for you: build the manual-lead screen, the AI note and an inbox poll before Sprint 2, or move them?
+- **Manual lead creation: built** after the first version of this report (slice 11, commit `abef692`): an "Add lead" screen on the inbox over the existing `POST /businesses/:id/leads`. The endpoint gained an optional channel (phone, walk-in, WhatsApp, other), budget, timeline and an optional `Idempotency-Key`; the Lead model gained an optional `manualChannel`.
+- **"AI not enabled yet" note on lead detail: intentionally moved to Sprint 2**, which builds the real AI panel.
+- **Polling refresh: intentionally moved to Sprint 2**, which adds sockets. Until then Today refreshes every 60 s and on tab focus; the inbox and board refetch on tab focus after 30 s.
+- **Form settings inline "preview": intentionally dropped**; the "Open the hosted form" link is enough.
+- **First deploy: not done** (criterion 6).
 
 ## Not verified
 
