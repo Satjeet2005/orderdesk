@@ -4,9 +4,10 @@ import { env } from '../config/env.js';
 
 const ALGORITHM = 'HS256';
 
-// Access token carries only the user id (sub) and role.
-export function signAccessToken({ id, role }) {
-  return jwt.sign({ role }, env.JWT_ACCESS_SECRET, {
+// Access token carries only the user id (sub), role and tenant ids. businessId is null for
+// agency admins. Nothing else: no email, name or flags.
+export function signAccessToken({ id, role, agencyId, businessId = null }) {
+  return jwt.sign({ role, agencyId, businessId }, env.JWT_ACCESS_SECRET, {
     subject: id,
     expiresIn: env.ACCESS_TOKEN_TTL,
     algorithm: ALGORITHM,

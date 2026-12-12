@@ -11,12 +11,17 @@ import { createUserWithRole } from './helpers/auth.js';
 
 const app = express();
 app.get('/private', authenticate, (req, res) => res.json({ user: req.user }));
-app.get('/owner-only', authenticate, requireRole('owner'), (req, res) => res.json({ ok: true }));
-app.get('/staff-or-owner', authenticate, requireRole('staff', 'owner'), (_req, res) =>
+app.get('/owner-only', authenticate, requireRole('business_owner'), (req, res) =>
   res.json({ ok: true }),
 );
+app.get(
+  '/staff-or-owner',
+  authenticate,
+  requireRole('business_staff', 'business_owner'),
+  (_req, res) => res.json({ ok: true }),
+);
 app.get('/public', optionalAuth, (req, res) => res.json({ user: req.user ?? null }));
-app.get('/misconfigured', requireRole('owner'), (_req, res) => res.json({ ok: true }));
+app.get('/misconfigured', requireRole('business_owner'), (_req, res) => res.json({ ok: true }));
 app.use(errorHandler);
 
 beforeAll(startDb);
@@ -28,24 +33,47 @@ const get = (path, header) => {
   return header ? req.set('Authorization', header) : req;
 };
 
+const ID = '64b7f0f0f0f0f0f0f0f0f0f0';
+const AGENCY = '64b7f0f0f0f0f0f0f0f0f0f1';
+const BUSINESS = '64b7f0f0f0f0f0f0f0f0f0f2';
+const sign = (claims, options = {}) =>
+  jwt.sign(claims, process.env.JWT_ACCESS_SECRET, { subject: ID, expiresIn: 60, ...options });
+
 describe('authenticate', () => {
-  it('attaches req.user = { id, role } for a valid token', async () => {
-    const { user, authHeader } = await createUserWithRole('customer');
-    const res = await get('/private', authHeader);
+  it('attaches req.user = { id, role, agencyId, businessId } for a valid token', async () => {
+    const owner = await createUserWithRole('business_owner');
+    const res = await get('/private', owner.authHeader);
     expect(res.status).toBe(200);
-    expect(res.body.user).toEqual({ id: user._id.toString(), role: 'customer' });
+    expect(res.body.user).toEqual({
+      id: owner.user._id.toString(),
+      role: 'business_owner',
+      agencyId: owner.agency._id.toString(),
+      businessId: owner.business._id.toString(),
+    });
+  });
+
+  it('an agency admin has businessId null', async () => {
+    const admin = await createUserWithRole('agency_admin');
+    const res = await get('/private', admin.authHeader);
+    expect(res.body.user.businessId).toBeNull();
+    expect(res.body.user.agencyId).toBe(admin.agency._id.toString());
   });
 
   it('rejects missing, malformed, expired, wrong-secret and refresh tokens with 401', async () => {
-    const id = '64b7f0f0f0f0f0f0f0f0f0f0';
-    const expired = jwt.sign({ role: 'customer' }, process.env.JWT_ACCESS_SECRET, {
-      subject: id,
-      expiresIn: -10,
-    });
-    const wrongSecret = jwt.sign({ role: 'owner' }, 'some-other-secret-0123456789', {
-      subject: id,
-    });
-    const unsigned = jwt.sign({ role: 'owner' }, '', { algorithm: 'none', subject: id });
+    const expired = sign(
+      { role: 'business_owner', agencyId: AGENCY, businessId: BUSINESS },
+      { expiresIn: -10 },
+    );
+    const wrongSecret = jwt.sign(
+      { role: 'business_owner', agencyId: AGENCY, businessId: BUSINESS },
+      'some-other-secret-0123456789',
+      { subject: ID },
+    );
+    const unsigned = jwt.sign(
+      { role: 'business_owner', agencyId: AGENCY, businessId: BUSINESS },
+      '',
+      { algorithm: 'none', subject: ID },
+    );
 
     const headers = [
       undefined,
@@ -55,8 +83,7 @@ describe('authenticate', () => {
       `Bearer ${expired}`,
       `Bearer ${wrongSecret}`,
       `Bearer ${unsigned}`,
-      `Bearer ${signRefreshToken(id)}`,
-      `Bearer ${jwt.sign({ role: 'god' }, process.env.JWT_ACCESS_SECRET, { subject: id })}`,
+      `Bearer ${signRefreshToken(ID)}`,
     ];
     for (const header of headers) {
       const res = await get('/private', header);
@@ -64,16 +91,38 @@ describe('authenticate', () => {
       expect(res.body.error.code).toBe('UNAUTHENTICATED');
     }
   });
+
+  it('rejects tokens with a missing, wrong-typed or inconsistent tenant claim', async () => {
+    const bad = {
+      'old-format token, no agencyId': { role: 'business_owner' },
+      'unknown role': { role: 'god', agencyId: AGENCY, businessId: null },
+      'legacy role names': { role: 'owner', agencyId: AGENCY, businessId: BUSINESS },
+      'agencyId not a string': { role: 'agency_admin', agencyId: 5, businessId: null },
+      'business role without businessId': { role: 'business_staff', agencyId: AGENCY },
+      'business role with null businessId': {
+        role: 'business_staff',
+        agencyId: AGENCY,
+        businessId: null,
+      },
+      'admin with a businessId': { role: 'agency_admin', agencyId: AGENCY, businessId: BUSINESS },
+      'admin with businessId missing (not null)': { role: 'agency_admin', agencyId: AGENCY },
+    };
+    for (const [label, claims] of Object.entries(bad)) {
+      const res = await get('/private', `Bearer ${sign(claims)}`);
+      expect(res.status, label).toBe(401);
+      expect(res.body.error.code, label).toBe('UNAUTHENTICATED');
+    }
+  });
 });
 
 describe('requireRole', () => {
   it('allows the listed role and returns 403 for others', async () => {
-    const owner = await createUserWithRole('owner');
-    const staff = await createUserWithRole('staff');
-    const customer = await createUserWithRole('customer');
+    const owner = await createUserWithRole('business_owner');
+    const staff = await createUserWithRole('business_staff');
+    const admin = await createUserWithRole('agency_admin');
 
     expect((await get('/owner-only', owner.authHeader)).status).toBe(200);
-    for (const other of [staff, customer]) {
+    for (const other of [staff, admin]) {
       const res = await get('/owner-only', other.authHeader);
       expect(res.status).toBe(403);
       expect(res.body.error.code).toBe('FORBIDDEN');
@@ -81,10 +130,10 @@ describe('requireRole', () => {
   });
 
   it('supports several roles', async () => {
-    const staff = await createUserWithRole('staff');
-    const customer = await createUserWithRole('customer');
+    const staff = await createUserWithRole('business_staff');
+    const admin = await createUserWithRole('agency_admin');
     expect((await get('/staff-or-owner', staff.authHeader)).status).toBe(200);
-    expect((await get('/staff-or-owner', customer.authHeader)).status).toBe(403);
+    expect((await get('/staff-or-owner', admin.authHeader)).status).toBe(403);
   });
 
   it('returns 401 (not a crash) if used without authenticate', async () => {
@@ -100,9 +149,13 @@ describe('optionalAuth', () => {
   });
 
   it('attaches the user when a valid token is sent', async () => {
-    const staff = await createUserWithRole('staff');
+    const staff = await createUserWithRole('business_staff');
     const res = await get('/public', staff.authHeader);
-    expect(res.body.user).toEqual({ id: staff.user._id.toString(), role: 'staff' });
+    expect(res.body.user).toMatchObject({
+      id: staff.user._id.toString(),
+      role: 'business_staff',
+      businessId: staff.business._id.toString(),
+    });
   });
 
   it('returns 401 for a present-but-invalid token instead of silently treating it as a guest', async () => {

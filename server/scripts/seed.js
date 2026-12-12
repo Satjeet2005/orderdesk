@@ -5,9 +5,11 @@ import mongoose from 'mongoose';
 import { env } from '../src/config/env.js';
 import { connectDb, disconnectDb } from '../src/config/db.js';
 import { logger } from '../src/utils/logger.js';
+import { Agency } from '../src/models/Agency.js';
+import { Business } from '../src/models/Business.js';
 import { User } from '../src/models/User.js';
 import { createRng } from './seedRng.js';
-import { DEMO_PASSWORD, DEMO_USERS } from './seedData.js';
+import { DEMO_AGENCY, DEMO_BUSINESSES, DEMO_PASSWORD, DEMO_USERS } from './seedData.js';
 
 const SEED = 20260101; // fixed: same seed + same anchor = identical data
 const MIN = 60 * 1000;
@@ -55,21 +57,51 @@ function makeObjectId(rng) {
   );
 }
 
-function buildUsers(rng, anchor, passwordHash) {
+// Deterministic random token (same seed + anchor = same value). The seeded form keys are demo
+// links that are public on purpose; real businesses get cryptographically random keys.
+const seededToken = (rng) =>
+  Buffer.from(Array.from({ length: 24 }, () => rng.int(0, 255))).toString('base64url');
+
+function buildTenants(rng, anchor, passwordHash) {
   const created = new Date(anchor.getTime() - (HISTORY_DAYS + 1) * DAY);
-  return DEMO_USERS.map((u) => ({
+  const stamps = { createdAt: created, updatedAt: created };
+
+  const agency = { _id: makeObjectId(rng), ...DEMO_AGENCY, isSandbox: false, ...stamps };
+  const businesses = DEMO_BUSINESSES.map(({ key, ...fields }) => ({
+    _id: makeObjectId(rng),
+    key,
+    agencyId: agency._id,
+    ...fields,
+    form: {
+      publicKey: seededToken(rng),
+      askBudget: true,
+      askTimeline: true,
+      consentVersion: 1,
+      isEnabled: true,
+    },
+    meta: { verifyToken: seededToken(rng) },
+    isArchived: false,
+    ...stamps,
+  }));
+  const users = DEMO_USERS.map(({ business, ...u }) => ({
     _id: makeObjectId(rng),
     ...u,
     passwordHash,
-    createdAt: created,
-    updatedAt: created,
+    agencyId: agency._id,
+    businessId: business ? businesses.find((b) => b.key === business)._id : null,
+    isActive: true,
+    mustChangePassword: false,
+    isDemoAccount: true,
+    ...stamps,
   }));
+  agency.createdBy = users[0]._id;
+  return { agency, businesses: businesses.map(({ key: _key, ...b }) => b), users };
 }
 
 /**
- * Seeds demo users into the CURRENT mongoose connection (agencies, businesses and leads join
- * in later slices). Does nothing if the users collection already has data, unless reset + yes.
- * Reset clears ONLY the seeded collections.
+ * Seeds the demo agency, its three businesses and the demo users into the CURRENT mongoose
+ * connection (leads join in Sprint 1). Does nothing if any seeded collection already has data,
+ * unless reset + yes. Reset clears ONLY the seeded collections: agencies, businesses, users.
  */
 export async function runSeed({
   reset = false,
@@ -95,27 +127,33 @@ export async function runSeed({
 
   const target = `${mongoose.connection.name} on ${maskHost(mongoose.connection.host)}`;
 
-  const existing = await User.estimatedDocumentCount();
-  if (existing > 0 && !reset) {
+  const existing = await Promise.all([
+    Agency.estimatedDocumentCount(),
+    Business.estimatedDocumentCount(),
+    User.estimatedDocumentCount(),
+  ]);
+  if (existing.some((n) => n > 0) && !reset) {
     logger.info({ target }, 'Data already exists; nothing to do (use --reset --yes to recreate)');
     return { status: 'skipped', target };
   }
 
   if (reset) {
-    logger.warn({ target }, 'Resetting users');
-    await User.deleteMany({});
+    logger.warn({ target }, 'Resetting agencies, businesses and users');
+    await Promise.all([Agency.deleteMany({}), Business.deleteMany({}), User.deleteMany({})]);
   }
 
-  await User.init();
+  await Promise.all([Agency.init(), Business.init(), User.init()]);
 
   const rng = createRng(SEED);
   // One hash is reused for every demo account (they all share the public demo password).
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, bcryptCost);
-  const users = buildUsers(rng, anchor, passwordHash);
+  const { agency, businesses, users } = buildTenants(rng, anchor, passwordHash);
+  await Agency.insertMany([agency]);
+  await Business.insertMany(businesses);
   await User.insertMany(users);
 
   if (leads > 0) logger.info('--leads is accepted but leads are seeded from Sprint 1');
-  const summary = { users: users.length };
+  const summary = { agencies: 1, businesses: businesses.length, users: users.length };
   logger.info({ target, ...summary }, 'Seed complete');
   return { status: 'seeded', target, ...summary };
 }

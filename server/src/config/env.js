@@ -10,6 +10,12 @@ const schema = z.object({
   ACCESS_TOKEN_TTL: z.string().min(1).default('15m'),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+  APP_NAME: z.string().min(1).default('Jawab'),
+  // z.coerce.boolean would treat the string "false" as true, so spell it out.
+  DEMO_MODE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
 });
 
 // Pure function so tests can validate arbitrary env objects.

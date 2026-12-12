@@ -3,6 +3,8 @@ import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { createApp } from '../src/app.js';
+import { Agency } from '../src/models/Agency.js';
+import { Business } from '../src/models/Business.js';
 import { User } from '../src/models/User.js';
 import { runSeed, parseSeedArgs, maskHost, SeedError } from '../scripts/seed.js';
 import { createRng } from '../scripts/seedRng.js';
@@ -25,34 +27,76 @@ beforeAll(async () => {
 afterAll(stopDb);
 beforeEach(clearDb);
 
-describe('seed: users', () => {
+const EMAILS = [
+  'admin@jawab.demo',
+  'owner@jawab.demo',
+  'staff@jawab.demo',
+  'owner.brightsmile@jawab.demo',
+  'owner.summit@jawab.demo',
+];
+
+describe('seed: demo agency, businesses and users', () => {
   beforeEach(() => seed());
 
-  it('creates the 3 demo accounts with the documented roles', async () => {
-    expect(await User.countDocuments()).toBe(3);
-    const demo = await User.find({ email: /@orderdesk\.demo$/ }).lean();
-    expect(Object.fromEntries(demo.map((u) => [u.email, u.role]))).toEqual({
-      'owner@orderdesk.demo': 'owner',
-      'staff@orderdesk.demo': 'staff',
-      'customer@orderdesk.demo': 'customer',
+  it('creates one agency with three businesses of the documented verticals', async () => {
+    const agency = await Agency.findOne().lean();
+    expect(agency).toMatchObject({ name: 'Demo Growth Agency', isSandbox: false });
+    const businesses = await Business.find().lean();
+    expect(Object.fromEntries(businesses.map((b) => [b.name, [b.vertical, b.city]]))).toEqual({
+      'Northstar Realty': ['real_estate', 'Mohali'],
+      'Brightsmile Dental': ['clinic', 'Chandigarh'],
+      'Summit Coaching': ['coaching', 'Panchkula'],
     });
+    for (const b of businesses) {
+      expect(String(b.agencyId)).toBe(String(agency._id));
+      expect(b.isArchived).toBe(false);
+      expect(b.knowledge.length).toBeLessThanOrEqual(4000);
+    }
   });
 
-  it('hashes the demo password with bcrypt and the demo logins work through the real API', async () => {
-    const stored = await User.findOne({ email: 'owner@orderdesk.demo' }).select('+passwordHash');
+  it('creates the five demo users with the documented roles and businesses', async () => {
+    expect(await User.countDocuments()).toBe(5);
+    const northstar = await Business.findOne({ name: 'Northstar Realty' }).lean();
+    const users = await User.find().lean();
+    const byEmail = Object.fromEntries(users.map((u) => [u.email, u]));
+    expect(Object.keys(byEmail).sort()).toEqual([...EMAILS].sort());
+
+    expect(byEmail['admin@jawab.demo']).toMatchObject({ role: 'agency_admin', businessId: null });
+    for (const email of ['owner@jawab.demo', 'staff@jawab.demo']) {
+      expect(String(byEmail[email].businessId)).toBe(String(northstar._id));
+    }
+    expect(byEmail['owner@jawab.demo'].role).toBe('business_owner');
+    expect(byEmail['staff@jawab.demo'].role).toBe('business_staff');
+    expect(byEmail['owner.brightsmile@jawab.demo'].role).toBe('business_owner');
+    expect(byEmail['owner.summit@jawab.demo'].role).toBe('business_owner');
+
+    const agency = await Agency.findOne().lean();
+    for (const u of users) {
+      expect(String(u.agencyId)).toBe(String(agency._id));
+      expect(u).toMatchObject({ isDemoAccount: true, isActive: true, mustChangePassword: false });
+    }
+    expect(String(agency.createdBy)).toBe(String(byEmail['admin@jawab.demo']._id));
+  });
+
+  it('hashes the demo password with bcrypt and every demo login works through the real API', async () => {
+    const stored = await User.findOne({ email: 'owner@jawab.demo' }).select('+passwordHash');
     expect(stored.passwordHash).not.toContain(DEMO_PASSWORD);
     expect(await bcrypt.compare(DEMO_PASSWORD, stored.passwordHash)).toBe(true);
 
-    for (const email of [
-      'owner@orderdesk.demo',
-      'staff@orderdesk.demo',
-      'customer@orderdesk.demo',
-    ]) {
+    for (const email of EMAILS) {
       const res = await request(app)
         .post('/api/v1/auth/login')
         .send({ email, password: DEMO_PASSWORD });
       expect(res.status, email).toBe(200);
+      expect(res.body.user.email).toBe(email);
     }
+  });
+
+  it('every business has its own unguessable-length form key and verify token', async () => {
+    const businesses = await Business.find().lean();
+    const values = businesses.flatMap((b) => [b.form.publicKey, b.meta.verifyToken]);
+    expect(new Set(values).size).toBe(6);
+    for (const v of values) expect(Buffer.from(v, 'base64url').length).toBeGreaterThanOrEqual(24);
   });
 });
 
@@ -79,10 +123,11 @@ describe('seed: determinism, idempotency and reset', () => {
     expect(await snapshot()).toBe(before);
   });
 
-  it('skips when the users collection already has data', async () => {
-    await User.create({ name: 'Stray User', email: 'stray@example.com', passwordHash: 'x' });
+  it('skips when ANY seeded collection already has data', async () => {
+    await Agency.create({ name: 'Lonely Agency', slug: 'lonely' });
     expect((await seed()).status).toBe('skipped');
-    expect(await User.countDocuments()).toBe(1);
+    expect(await User.countDocuments()).toBe(0);
+    expect(await Business.countDocuments()).toBe(0);
   });
 
   it('--reset requires --yes: without it nothing is touched', async () => {
@@ -94,14 +139,17 @@ describe('seed: determinism, idempotency and reset', () => {
 
   it('--reset clears ONLY the seeded collections and reports a masked target', async () => {
     await seed();
-    await User.create({ name: 'Stray User', email: 'stray@example.com', passwordHash: 'x' });
+    const stray = await Agency.create({ name: 'Stray Agency', slug: 'stray' });
+    await Business.create({ agencyId: stray._id, name: 'Stray Business' });
     const other = mongoose.connection.collection('knowledgedocs');
     await other.insertOne({ title: 'keep me' });
 
     const result = await seed({ reset: true, yes: true });
     expect(result.status).toBe('seeded');
-    expect(await User.findOne({ email: 'stray@example.com' })).toBeNull();
-    expect(await User.countDocuments()).toBe(3);
+    expect(await Agency.findOne({ slug: 'stray' })).toBeNull();
+    expect(await Business.findOne({ name: 'Stray Business' })).toBeNull();
+    expect(await User.countDocuments()).toBe(5);
+    expect(await Business.countDocuments()).toBe(3);
     expect(await other.countDocuments()).toBe(1);
 
     expect(result.target).toContain(mongoose.connection.name);
@@ -121,7 +169,7 @@ describe('seed: guards and arguments', () => {
     await expect(seed({ isProduction: true, reset: true, yes: true })).rejects.toBeInstanceOf(
       SeedError,
     );
-    expect(await User.countDocuments()).toBe(3);
+    expect(await User.countDocuments()).toBe(5);
   });
 
   it('rejects invalid --leads and --anchor values', async () => {

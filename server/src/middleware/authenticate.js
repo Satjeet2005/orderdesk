@@ -1,8 +1,18 @@
 import { AppError } from '../utils/AppError.js';
 import { verifyAccessToken } from '../utils/tokens.js';
-import { ROLES } from '../models/User.js';
+import { BUSINESS_ROLES, ROLES } from '../config/constants.js';
 
 const unauthenticated = () => new AppError('UNAUTHENTICATED', 'Authentication required');
+
+// Token claims must be complete and consistent: a token issued before tenancy existed (no
+// agencyId) or one that mixes an admin with a business id is rejected outright.
+function claimsToUser(payload) {
+  const { sub, role, agencyId, businessId } = payload;
+  if (!sub || !ROLES.includes(role) || typeof agencyId !== 'string' || !agencyId) return null;
+  if (BUSINESS_ROLES.includes(role) && (typeof businessId !== 'string' || !businessId)) return null;
+  if (role === 'agency_admin' && businessId !== null) return null;
+  return { id: sub, role, agencyId, businessId };
+}
 
 function readUser(req) {
   const header = req.headers.authorization;
@@ -10,14 +20,15 @@ function readUser(req) {
   const [scheme, token] = header.split(' ');
   if (scheme !== 'Bearer' || !token) throw unauthenticated();
   try {
-    const payload = verifyAccessToken(token);
-    if (!payload.sub || !ROLES.includes(payload.role)) throw unauthenticated();
-    return { id: payload.sub, role: payload.role };
+    const user = claimsToUser(verifyAccessToken(token));
+    if (!user) throw unauthenticated();
+    return user;
   } catch {
     throw unauthenticated();
   }
 }
 
+// Checks the token only (no database). Routes also need accountGate; use `protect` for both.
 export function authenticate(req, _res, next) {
   try {
     const user = readUser(req);

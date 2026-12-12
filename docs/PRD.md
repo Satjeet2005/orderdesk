@@ -743,6 +743,16 @@ Matches this PRD; no out-of-scope additions; validation, tenancy scoping and aut
 - **N7** Replies are sent by a human through deep links; the app records "opened" and "marked as sent" and never claims delivery.
 - **N8** Integrations with Meta and WhatsApp are simulated and labelled as such everywhere.
 
+### Decisions made during Sprint 0 (recorded at the owner's approval)
+- **D1 (account gate).** A gate middleware (`accountGate`) reads the user on every authenticated request, plus the business for business roles. It rejects inactive or deleted users immediately with 401, which is stricter than the 15-minute access-token lag described in 7.3, and enforces the `mustChangePassword` rule (403 `PASSWORD_CHANGE_REQUIRED` everywhere except `me`, `change-password` and `logout`; `refresh` is not behind the gate). Role, `agencyId` and `businessId` are taken from the database, not the token, so changes apply at once. Cost: one indexed read per request (two for business roles).
+- **D2 (404 before 403).** For routes that name a resource, the service first resolves it inside the caller's scope (404, with a body identical to the "does not exist" response) and only then asserts the capability (403). `requireCapability` as route middleware is used only where there is no resource to hide (for example `POST /businesses`).
+- **D3 (temporary passwords).** Users created by an admin or owner get a server-generated temporary password (at least 12 characters from `crypto.randomBytes`, meeting the password rules), returned once in the create response and never logged. Only a bcrypt hash is stored and `mustChangePassword` is set.
+- **D4 (database name).** The Jawab deployment uses a new database name (`jawab`) in `MONGODB_URI`, so OrderDesk collections are never mixed in. `seed --reset` clears only the seeded collections and is not used to clean old data (see `docs/deploy.md`).
+- **D5 (archived businesses).** Users of an archived business are treated like inactive users: they cannot sign in or refresh (the same generic 401 as wrong credentials), and the gate returns 401 on every request. Archived businesses are hidden from list endpoints but an admin can still read one by id.
+- **D6 (agency signup).** `register-agency` creates the agency, then the admin, with compensating cleanup (the agency and any partial user are deleted if a later step fails). No transaction is used, because the single-node test database has none.
+- **D7 (change password).** A wrong current password is a 400, not a 401, so the client does not mistake it for an expired session. A successful change replaces the stored refresh hash, which ends every other session, and returns a fresh session for the current one. Access tokens held elsewhere live out their 15 minutes.
+- **D8 (isolation suite).** Every route is covered by the table-driven isolation suite, and the suite fails if a route has no entry (mechanism chosen in slice 0.5).
+
 ---
 
 ## Appendix B: `CLAUDE.md` (replace the existing file with this)

@@ -3,8 +3,8 @@ import { clearRefreshCookie, setRefreshCookie, REFRESH_COOKIE } from '../utils/c
 import * as authService from '../services/authService.js';
 import { StaleRefreshError } from '../services/authService.js';
 
-export const register = asyncHandler(async (req, res) => {
-  const { user, accessToken, refreshToken } = await authService.register(req.body);
+export const registerAgency = asyncHandler(async (req, res) => {
+  const { user, accessToken, refreshToken } = await authService.registerAgency(req.body);
   setRefreshCookie(res, refreshToken);
   res.status(201).json({ user, accessToken });
 });
@@ -35,4 +35,13 @@ export const logout = asyncHandler(async (req, res) => {
 
 export const me = asyncHandler(async (req, res) => {
   res.json({ user: await authService.getMe(req.user.id) });
+});
+
+export const changePassword = asyncHandler(async (req, res) => {
+  const { user, accessToken, refreshToken } = await authService.changePassword(
+    req.user.id,
+    req.body,
+  );
+  setRefreshCookie(res, refreshToken);
+  res.json({ user, accessToken });
 });

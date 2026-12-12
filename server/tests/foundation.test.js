@@ -23,6 +23,20 @@ describe('env validation', () => {
     expect(env.PORT).toBe(4000);
     expect(env.TRUST_PROXY_HOPS).toBe(0);
     expect(env.REFRESH_TOKEN_TTL_DAYS).toBe(7);
+    expect(env.APP_NAME).toBe('Jawab');
+    expect(env.DEMO_MODE).toBe(false);
+  });
+
+  it('DEMO_MODE is a real boolean: "false" is false (not truthy), "true" is true, junk is rejected', () => {
+    expect(parseEnv({ ...validEnv, DEMO_MODE: 'false' }).DEMO_MODE).toBe(false);
+    expect(parseEnv({ ...validEnv, DEMO_MODE: 'true' }).DEMO_MODE).toBe(true);
+    for (const junk of ['1', 'yes', 'TRUE', '']) {
+      expect(() => parseEnv({ ...validEnv, DEMO_MODE: junk }), junk).toThrow(/DEMO_MODE/);
+    }
+  });
+
+  it('APP_NAME can be overridden', () => {
+    expect(parseEnv({ ...validEnv, APP_NAME: 'Reply Desk' }).APP_NAME).toBe('Reply Desk');
   });
 
   it('throws a clear message listing every problem', () => {

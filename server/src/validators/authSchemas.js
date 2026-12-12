@@ -13,11 +13,18 @@ const password = bounded
 
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email('Invalid email'));
 
-// strictObject: unknown keys (e.g. "role") are rejected, so nobody can self-assign a role.
-export const registerBody = z.strictObject({
+// strictObject: unknown keys (role, agencyId, businessId, isSandbox...) are rejected, so
+// nobody can choose their own role or tenant. Public signup always creates an agency admin.
+export const registerAgencyBody = z.strictObject({
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(60),
+  agencyName: z.string().trim().min(2, 'Agency name must be at least 2 characters').max(80),
   email,
   password,
+});
+
+export const changePasswordBody = z.strictObject({
+  currentPassword: bounded,
+  newPassword: password,
 });
 
 export const loginBody = z.strictObject({ email, password: bounded });

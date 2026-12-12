@@ -2,6 +2,8 @@ const STATUS_BY_CODE = {
   VALIDATION_ERROR: 400,
   UNAUTHENTICATED: 401,
   FORBIDDEN: 403,
+  // Logged in, but must set a new password before using anything else (see accountGate).
+  PASSWORD_CHANGE_REQUIRED: 403,
   NOT_FOUND: 404,
   CONFLICT: 409,
   INVALID_TRANSITION: 409,
