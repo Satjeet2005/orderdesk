@@ -21,6 +21,7 @@
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
+    "libphonenumber-js": "^1.13.18",
     "mongoose": "^8.24.13",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",

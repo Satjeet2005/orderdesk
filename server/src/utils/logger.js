@@ -14,6 +14,17 @@ export const REDACT_PATHS = [
   '*.currentPassword',
   '*.newPassword',
   '*.temporaryPassword',
+  // Personal data of leads and visitors never reaches the logs (PRD 9.7).
+  'contact',
+  '*.contact',
+  'lead',
+  '*.lead',
+  'phone',
+  '*.phone',
+  'email',
+  '*.email',
+  'req.body',
+  'body',
 ];
 
 export const logger = pino({
