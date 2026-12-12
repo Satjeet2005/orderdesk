@@ -4,7 +4,7 @@ import { createStateMachine } from '../src/services/stateMachine.js';
 import { AppError } from '../src/utils/AppError.js';
 import { startDb, stopDb, clearDb } from './helpers/db.js';
 
-// A toy document and table: the engine knows nothing about leads (or orders).
+// A toy document and table: the engine knows nothing about leads (or anything else).
 // "ghost" is a status no role can ever move TO, like the old "pending".
 const STATUSES = ['draft', 'review', 'published', 'archived', 'ghost'];
 const ROLES = ['editor', 'admin', 'viewer'];

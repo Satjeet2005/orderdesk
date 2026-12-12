@@ -7,7 +7,7 @@ const MAX_ATTEMPTS = 3;
  *
  * `table[from][to]` is the list of roles allowed to make that move; a status with an empty
  * object is terminal. The model must have `status`, `version` (number) and `statusHistory`
- * (array of { status, at, by, ... }) fields. Extracted from the OrderDesk order engine, so the
+ * (array of { status, at, by, ... }) fields. Extracted from an earlier workflow engine, so the
  * error rules are the same:
  *
  *   1. document not found in the caller's scope        -> NOT_FOUND (404, via `notFound()`)

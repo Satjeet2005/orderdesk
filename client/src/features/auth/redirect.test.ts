@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultRouteForRole, getSafeRedirect } from './redirect';
 
-const FALLBACK = '/menu';
+const FALLBACK = '/fallback';
 
 describe('getSafeRedirect', () => {
   it('accepts plain same-site paths, with query and hash', () => {

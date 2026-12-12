@@ -1,0 +1,100 @@
+# Deploying Jawab
+
+Three pieces: MongoDB Atlas (database), Render or Railway (API), Vercel (client plus the `/api/*` rewrite).
+The browser only ever talks to the Vercel domain, so the httpOnly refresh cookie stays same-origin.
+
+## 1. MongoDB Atlas
+
+1. Create a free cluster and a database user with read/write on one database.
+2. Network access: allow the API host. On the free tier that usually means `0.0.0.0/0`, protected by the database user's password. Note this in your own risk list.
+3. Copy the connection string and set the database name to **`jawab`**:
+   `mongodb+srv://<user>:<password>@<cluster>/jawab?retryWrites=true&w=majority`
+
+### Old OrderDesk collections are not an issue
+
+The OrderDesk build used a different database name. Jawab uses `jawab`, so none of the old collections
+(`menuitems`, `orders`, and so on) are ever read or written. There is no need for `seed --reset` or any
+drop command against a real database. The old database can be left alone or deleted by hand in the Atlas UI
+when you choose to.
+
+## 2. API on Render (Railway is the same idea)
+
+- Root directory: `server`. Build command: `npm ci`. Start command: `npm start`. Node 20.
+- Health check path: `/health` (the API serves it at the root, not under `/api`).
+- Set the environment variables listed below. Never commit them.
+- Free-tier services sleep; the first request after idle can take 30 to 60 seconds. The README says so.
+
+### Environment variables (server)
+
+| Variable                 | Required          | Value                                                                                                                      |
+| ------------------------ | ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`               | yes               | `production` (turns on `Secure` for the refresh cookie)                                                                    |
+| `PORT`                   | no                | Set by the host. Default 4000                                                                                              |
+| `MONGODB_URI`            | yes               | Atlas string ending in `/jawab`                                                                                            |
+| `CLIENT_ORIGIN`          | yes               | The exact Vercel origin, for example `https://jawab.vercel.app` (no trailing slash). Used for CORS                         |
+| `JWT_ACCESS_SECRET`      | yes               | Random, at least 16 characters. Generate: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
+| `JWT_REFRESH_SECRET`     | yes               | A different random value, same rules                                                                                       |
+| `ACCESS_TOKEN_TTL`       | no                | Default `15m`                                                                                                              |
+| `REFRESH_TOKEN_TTL_DAYS` | no                | Default `7`                                                                                                                |
+| `TRUST_PROXY_HOPS`       | yes in production | Number of reverse proxies in front of the API. See below                                                                   |
+| `APP_NAME`               | no                | Default `Jawab`                                                                                                            |
+| `DEMO_MODE`              | no                | `true` only on the public demo: demo accounts cannot change their password or be deactivated                               |
+
+Later sprints add variables (Gemini key, encryption key, and so on). Each sprint updates this table.
+
+### `TRUST_PROXY_HOPS` and `req.ip`
+
+Rate limiting keys on `req.ip`. Behind a proxy, Express only reads the client address from
+`X-Forwarded-For` when `trust proxy` is set to the right number of hops. Too low and every user shares the
+proxy's IP (one user can lock everyone out). Too high and a client can spoof its IP with its own header.
+
+- Local: `0`.
+- Render directly (browser to Render): normally `1`.
+- Vercel rewrite in front of Render (browser to Vercel to Render): Vercel is one proxy and Render's router is
+  another, so start with `2`.
+
+These numbers are starting points, not facts. Verify on the deployed site:
+
+1. Call an auth endpoint from two different networks (laptop on Wi-Fi, phone on mobile data), for example
+   `curl -si -X POST https://<vercel-domain>/api/v1/auth/login -H 'content-type: application/json' -d '{}'`.
+2. Read the `RateLimit` response header (draft-7 format, shows `remaining`). Each network must have its own
+   counter. If they share one counter, hops is too low.
+3. Send the same request with a made-up header `X-Forwarded-For: 1.2.3.4`. The counter must NOT start
+   fresh. If it does, hops is too high.
+
+## 3. Client on Vercel
+
+- Root directory: `client`. Framework preset: Vite. Build `npm run build`, output `dist`.
+- `vercel.json` lives at the repository root of the Vercel project. If you set the project root to
+  `client`, copy it there. It contains only the API rewrite:
+
+  ```json
+  {
+    "rewrites": [
+      {
+        "source": "/api/:path*",
+        "destination": "https://YOUR-API-HOST/api/:path*"
+      }
+    ]
+  }
+  ```
+
+  Replace `YOUR-API-HOST` with the Render hostname before deploying.
+
+- No framing or CSP rules yet. They arrive with the public enquiry form in Sprint 1.
+- Single page app fallback: Vercel's Vite preset serves `index.html` for unknown paths. Check that
+  a refresh on `/app/inbox` works.
+- Leave `VITE_API_URL` unset: the client uses relative `/api/v1` URLs.
+
+## 4. First data
+
+Run the seed yourself, locally, pointing at the `jawab` database:
+
+```
+cd server
+npm run seed
+```
+
+It creates a demo agency, three businesses and five demo users (password `Demo@1234`). It refuses to run
+in production unless you pass `--allow-production`, and `--reset` needs `--yes`. Do not run it against the
+public database until you mean to.
