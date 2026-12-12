@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthContextValue } from '../features/auth/AuthContext';
+import { CartProvider } from '../features/cart/CartProvider';
 import { ToastProvider } from '../features/toast/ToastProvider';
 import type { Role, User } from '../types/api';
 import { Layout } from './Layout';
@@ -20,13 +21,15 @@ function renderLayout(user: User | null, isLoading = false) {
   return render(
     <AuthContext.Provider value={value}>
       <ToastProvider>
-        <MemoryRouter>
-          <Routes>
-            <Route element={<Layout />}>
-              <Route index element={<p>home content</p>} />
-            </Route>
-          </Routes>
-        </MemoryRouter>
+        <CartProvider>
+          <MemoryRouter>
+            <Routes>
+              <Route element={<Layout />}>
+                <Route index element={<p>home content</p>} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </CartProvider>
       </ToastProvider>
     </AuthContext.Provider>,
   );

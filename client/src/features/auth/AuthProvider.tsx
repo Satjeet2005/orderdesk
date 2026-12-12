@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import * as authApi from '../../api/auth';
 import { setSessionExpiredHandler } from '../../api/http';
 import { clearAccessToken, setAccessToken } from '../../lib/tokenStore';
+import { clearAllStoredCarts } from '../cart/cartStorage';
 import type { User } from '../../types/api';
 import { AuthContext, type AuthContextValue } from './AuthContext';
 import { restoreSession } from './session';
@@ -71,8 +72,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await authApi.logout();
     } finally {
-      // Even if the request fails, this browser forgets the session.
+      // Even if the request fails, this browser forgets the session and any saved carts.
+      // (Session expiry does NOT clear carts, so the user finds theirs after logging back in.)
       clearAccessToken();
+      clearAllStoredCarts();
       setUser(null);
       queryClient.clear();
       navigate('/', { replace: true });

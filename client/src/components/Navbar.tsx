@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth/useAuth';
+import { useCart } from '../features/cart/useCart';
 import { useToast } from '../features/toast/useToast';
 import type { Role } from '../types/api';
 
@@ -26,6 +27,7 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 export function Navbar() {
   const { user, isLoading, logout } = useAuth();
   const { showToast } = useToast();
+  const { itemCount } = useCart();
   // The menu is "open" only for the path it was opened on, so it closes by itself on navigation.
   const [openAtPath, setOpenAtPath] = useState<string | null>(null);
   const { pathname } = useLocation();
@@ -79,6 +81,20 @@ export function Navbar() {
             <li key={link.to}>
               <NavLink to={link.to} className={linkClass}>
                 {link.label}
+                {link.to === '/cart' && itemCount > 0 && (
+                  <>
+                    {/* The count is spoken as part of the link name; the badge itself is decorative. */}
+                    <span className="sr-only">
+                      , {itemCount} {itemCount === 1 ? 'item' : 'items'}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="ml-2 inline-block min-w-5 rounded-full bg-orange-700 px-1.5 text-center text-xs text-white"
+                    >
+                      {itemCount}
+                    </span>
+                  </>
+                )}
               </NavLink>
             </li>
           ))}
