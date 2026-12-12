@@ -33,6 +33,10 @@ MongoDB makes a single-document update atomic. Where a rule must hold under conc
 11. **Dependencies with advisories** (`npm audit`, 2026-12-12; no upgrade done, decision pending): server `mongoose`/`mongodb` (2 critical, fix is a major upgrade to mongoose 9); client `react-router-dom`/`react-router` (1 high, 1 moderate, fix is a major upgrade to v7). Details in the slice 9 report.
 12. **The nightly demo reset (Sprint 4) must also delete leads created through the public form** (PRD Sprint 4 note), or visitors' submissions would persist.
 
+## Test counts
+
+Last run 2026-12-12: server 30 files, 999 tests; client 29 files, 282 tests; all passing; lint, typecheck and build clean. Re-run `npm test` in `server/` and `client/` for the current numbers.
+
 ## Lead indexes and query plans
 
 `server/scripts/explainQueries.js` starts its own throwaway in-memory MongoDB, generates fictional leads with the demo generator and runs `explain('executionStats')` for the queries the app really issues (captured from `listLeads` and `todayQueue` through Mongoose's debug hook, not copied). It is a measurement tool, not a seed: `node scripts/explainQueries.js --leads 50000` (about 40 seconds). It never touches another database.
