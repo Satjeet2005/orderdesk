@@ -317,3 +317,128 @@ describe('timelineParse: every browsing phrase works on its own', () => {
     expect(BROWSING_PHRASES.some((p) => /^[a-z ]+$/.test(p))).toBe(true);
   });
 });
+
+describe('timelineParse: approximate and spelled-out time frames', () => {
+  it.each([
+    // the two evaluation cases t02 and t05, word for word
+    [
+      'Hi, I want to buy a 3 BHK, around 1.2 crore. Planning to purchase in about 3 months.',
+      'one_to_3_months',
+    ],
+    ['I am interested in a flat but I will only buy in about a year from now.', 'later'],
+    // "in about / around N units"
+    ['in about 3 months', 'one_to_3_months'],
+    ['in around 2 weeks', 'within_2_weeks'],
+    ['in approximately 6 days', 'within_2_weeks'],
+    ['in roughly 5 months', 'three_to_6_months'],
+    ['in almost 2 years', 'later'],
+    ['in nearly 4 months', 'three_to_6_months'],
+    // "N units from now", "N units later"
+    ['3 months from now', 'one_to_3_months'],
+    ['about 3 months from now', 'one_to_3_months'],
+    ['2 years from now', 'later'],
+    ['10 days from now', 'within_2_weeks'],
+    // "a year", "a month", "a week"
+    ['in a year', 'later'],
+    ['about a year from now', 'later'],
+    ['around a year from now', 'later'],
+    ['within a month', 'one_to_3_months'],
+    ['in a week', 'within_2_weeks'],
+    ['after a day', 'within_2_weeks'],
+    // "a couple of", "a few"
+    ['in a couple of weeks', 'within_2_weeks'],
+    ['in a couple of months', 'one_to_3_months'],
+    ['a couple of months from now', 'one_to_3_months'],
+    ['in a few weeks', 'one_to_3_months'],
+    ['in a few days', 'within_2_weeks'],
+    ['after a few months', 'one_to_3_months'],
+    ['in couple of weeks', 'within_2_weeks'],
+    // Hinglish, Devanagari, Gurmukhi
+    ['3 mahine mein', 'one_to_3_months'],
+    ['lagbhag 2 mahine mein', 'one_to_3_months'],
+    ['करीब 4 महीने में', 'three_to_6_months'],
+    ['ਲਗਭਗ 2 ਮਹੀਨੇ ਵਿੱਚ', 'one_to_3_months'],
+    ['saal bhar mein', 'later'],
+    ['saal bhar baad lena hai', 'later'],
+    ['साल भर में', 'later'],
+    ['साल भर बाद', 'later'],
+    ['ਸਾਲ ਭਰ ਬਾਅਦ', 'later'],
+    ['mahine bhar mein', 'one_to_3_months'],
+    ['महीने भर के अंदर', 'one_to_3_months'],
+    ['hafte bhar mein', 'within_2_weeks'],
+    ['छह महीने में', 'three_to_6_months'],
+    ['ਛੇ ਮਹੀਨੇ ਵਿੱਚ', 'three_to_6_months'],
+  ])('%s -> %s', (text, expected) => {
+    expect(bucket(text)).toBe(expected);
+  });
+
+  it.each([
+    ['in couple months', 'one_to_3_months'], // bare "couple" is 2
+    ['in few weeks', 'one_to_3_months'], // bare "few" is 3
+    ['in a  couple   of months', 'one_to_3_months'], // extra spaces between the words
+    ['in a\nfew weeks', 'one_to_3_months'], // a line break between them
+    ['हफ्ते भर में', 'within_2_weeks'],
+    ['in lagbhag 2 mahine', 'one_to_3_months'], // the approximator sits between "in" and the number
+    ['in लगभग 4 महीने', 'three_to_6_months'],
+    ['in करीब 4 महीने', 'three_to_6_months'],
+    ['in ਲਗਭਗ 2 ਮਹੀਨੇ', 'one_to_3_months'],
+    ['in takriban 2 mahine', 'one_to_3_months'],
+    ['in approx 3 months', 'one_to_3_months'],
+    ['in nearly 4 months', 'three_to_6_months'],
+  ])('%s -> %s', (text, expected) => {
+    expect(bucket(text)).toBe(expected);
+  });
+
+  it('writes down where the bucket edges fall', () => {
+    expect(bucket('in 2 weeks')).toBe('within_2_weeks'); // 14 days
+    expect(bucket('in 3 weeks')).toBe('one_to_3_months'); // 21 days
+    expect(bucket('in 3 months')).toBe('one_to_3_months'); // exactly 3 months: 90 days
+    expect(bucket('in 4 months')).toBe('three_to_6_months'); // 120 days
+    expect(bucket('in 6 months')).toBe('three_to_6_months'); // exactly 6 months: 180 days
+    expect(bucket('in 7 months')).toBe('later'); // 210 days
+    expect(bucket('in a year')).toBe('later'); // 365 days
+    expect(bucket('in a few months')).toBe('one_to_3_months'); // "a few" is 3: 90 days
+    expect(bucket('in a couple of weeks')).toBe('within_2_weeks'); // "a couple" is 2: 14 days
+  });
+
+  it('the quote is the words that decided it, approximator included', () => {
+    expect(parseTimeline('Planning to purchase in about 3 months.', NOW).quote).toBe(
+      'in about 3 months',
+    );
+    expect(parseTimeline('only in about a year from now.', NOW).quote).toBe(
+      'in about a year from now',
+    );
+  });
+
+  it('an approximator alone is not a time frame (it could be a past duration)', () => {
+    for (const text of [
+      'about a year',
+      'around 3 months',
+      'I looked for about a year',
+      'it has been about 2 months',
+      'lagbhag 2 saal purana ghar',
+      'saal bhar barish hoti hai',
+      'a year old flat',
+      'I want a 2 bhk in a good area',
+      'a day',
+      'a few options',
+      'a couple of questions',
+    ]) {
+      expect(bucket(text), text).toBe('unknown');
+    }
+  });
+
+  it('browsing still cancels, and a concrete frame still wins, with the new patterns', () => {
+    expect(bucket('just browsing, maybe in about a year')).toBe('later');
+    expect(bucket('abhi sirf dekh raha hu, koi jaldi nahi')).toBe('unknown');
+    expect(bucket('jaldi chahiye, in about 3 months shift hona hai')).toBe('one_to_3_months');
+  });
+
+  it('two disagreeing frames give unknown', () => {
+    expect(bucket('in a couple of weeks or maybe in about a year')).toBe('unknown');
+  });
+
+  it('a negated frame is cancelled as before', () => {
+    expect(bucket('not in about 3 months')).toBe('unknown');
+  });
+});

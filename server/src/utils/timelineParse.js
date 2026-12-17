@@ -9,6 +9,17 @@
 //   later            over 6 months
 //   unknown          nothing found, only negated, or the evidence disagrees with itself
 //
+// Where the edges fall (counted in days, month = 30, year = 365; see bucketForDays):
+//   "2 weeks" = 14 days is within_2_weeks; "3 weeks" = 21 days is one_to_3_months.
+//   "3 months" = 90 days is one_to_3_months (exactly 3 months is the top of that bucket);
+//   "4 months" = 120 days is three_to_6_months; "6 months" = 180 days is still three_to_6_months;
+//   "7 months" is later. "a year", "about a year", "saal bhar" = 365 days is later.
+//   "a couple" counts as 2 and "a few" as 3: "a couple of weeks" is within_2_weeks, "a few weeks" is
+//   one_to_3_months, "a couple of months" and "a few months" are one_to_3_months.
+// A count still needs a word of time around it ("in", "within", "after", "mein", "from now",
+// "later"...): "about a year" on its own could be a past duration ("I looked for about a year"), so
+// the approximators (about, around, lagbhag...) soften a count but never make one.
+//
 // Strong evidence (a count of days/weeks/months, "next month", a festival, a year, a month name)
 // beats weak evidence (jaldi, abhi, asap), because "agle mahine tak shift hona hai, jaldi site
 // visit" is about moving next month, not now. Strong matches that disagree give unknown.
@@ -92,9 +103,9 @@ const unitDays = (word) => {
 
 const NUMBER_WORDS = new Map(
   [
-    [1, ['one', 'ek', 'एक', 'ਇੱਕ', 'ਇਕ']],
-    [2, ['two', 'do', 'दो', 'ਦੋ']],
-    [3, ['three', 'teen', 'तीन', 'ਤਿੰਨ']],
+    [1, ['one', 'ek', 'एक', 'ਇੱਕ', 'ਇਕ', 'a', 'an']],
+    [2, ['two', 'do', 'दो', 'ਦੋ', 'a couple of', 'a couple', 'couple of', 'couple']],
+    [3, ['three', 'teen', 'तीन', 'ਤਿੰਨ', 'a few', 'few']],
     [4, ['four', 'char', 'chaar', 'चार', 'ਚਾਰ']],
     [5, ['five', 'paanch', 'panch', 'पाँच', 'पांच', 'ਪੰਜ']],
     [6, ['six', 'chhe', 'chah', 'che', 'छह', 'छः', 'ਛੇ']],
@@ -105,9 +116,15 @@ const NUMBER_WORDS = new Map(
     [12, ['twelve', 'barah', 'baarah', 'बारह', 'ਬਾਰਾਂ']],
   ].flatMap(([n, ws]) => ws.map((w) => [w.normalize('NFC'), n])),
 );
-const NUM_WORD_ALT = [...NUMBER_WORDS.keys()].sort((a, b) => b.length - a.length).join('|');
+const NUM_WORD_ALT = [...NUMBER_WORDS.keys()]
+  .sort((a, b) => b.length - a.length)
+  .map((w) => w.replace(/ /g, '\\s+'))
+  .join('|');
 const NUM = `(?:\\d+(?:\\.\\d+)?|${NUM_WORD_ALT})`;
-const toNum = (s) => (NUMBER_WORDS.has(s) ? NUMBER_WORDS.get(s) : Number(s));
+const toNum = (raw) => {
+  const w = raw.replace(/\s+/g, ' ');
+  return NUMBER_WORDS.has(w) ? NUMBER_WORDS.get(w) : Number(w);
+};
 
 // "in 2 weeks", "2 mahine mein", "15 din tak", "6 months later", "within 3 months"
 const BEFORE = nfc(['in', 'within', 'after', 'by', 'next']);
@@ -138,8 +155,25 @@ const AFTER = nfc([
   'ਦੇ ਅੰਦਰ',
   'ਦੇ ਬਾਅਦ',
 ]);
+// "about", "around", "lagbhag": the count is approximate. Allowed between the word of time and the number.
+const APPROX = nfc([
+  'about',
+  'around',
+  'approx',
+  'approximately',
+  'roughly',
+  'nearly',
+  'almost',
+  'lagbhag',
+  'lagbag',
+  'takriban',
+  'करीब',
+  'लगभग',
+  'ਲਗਭਗ',
+  'ਕਰੀਬ',
+]);
 const COUNT_RE = new RegExp(
-  `(?:${L}(${BEFORE})\\s+)?${L}(${NUM})(?:\\s*(?:-|–|to|se|ya|or)\\s*(${NUM}))?\\s*(${UNIT_RE_ALT})${R}(?:\\s+(${AFTER})${R})?`,
+  `(?:${L}(${BEFORE})\\s+)?(?:${L}(?:${APPROX})\\s+)?${L}(${NUM})(?:\\s*(?:-|–|to|se|ya|or)\\s*(${NUM}))?\\s*(${UNIT_RE_ALT})${R}(?:\\s+(${AFTER})${R})?`,
   'gu',
 );
 
@@ -283,6 +317,32 @@ const STRONG_PHRASES = [
     ['next year', 'agle saal', 'agla saal', 'अगले साल', 'ਅਗਲੇ ਸਾਲ', 'naye saal', 'नए साल', 'ਨਵੇਂ ਸਾਲ'],
   ],
 ];
+// "saal bhar mein" (in about a year), "mahine bhar baad", "hafte bhar mein": a unit plus "bhar" and a
+// word of time. Without the word of time ("saal bhar barish") it is not a time frame.
+const BHAR_AFTER = [
+  'mein',
+  'me',
+  'baad',
+  'tak',
+  'ke baad',
+  'ke andar',
+  'में',
+  'बाद',
+  'तक',
+  'के बाद',
+  'के अंदर',
+  'ਵਿੱਚ',
+  'ਵਿਚ',
+  'ਬਾਅਦ',
+  'ਤੱਕ',
+  'ਦੇ ਬਾਅਦ',
+];
+const bhar = (units) => units.flatMap((u) => BHAR_AFTER.map((a) => `${u} ${a}`));
+STRONG_PHRASES.push(
+  ['later', bhar(['saal bhar', 'sal bhar', 'साल भर', 'ਸਾਲ ਭਰ'])],
+  ['one_to_3_months', bhar(['mahine bhar', 'mahina bhar', 'महीने भर', 'महीना भर', 'ਮਹੀਨੇ ਭਰ'])],
+  ['within_2_weeks', bhar(['hafte bhar', 'hafta bhar', 'हफ्ते भर', 'ਹਫ਼ਤੇ ਭਰ', 'ਹਫਤੇ ਭਰ'])],
+);
 const WEAK_PHRASES = [
   [
     'within_2_weeks',
