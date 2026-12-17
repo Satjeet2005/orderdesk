@@ -53,7 +53,7 @@ describe('render token', () => {
     ).toString('base64url');
     for (const bad of [
       `${v}.${forged}.${sig}`,
-      `${v}.${payload}.${sig.slice(0, -2)}AA`,
+      `${v}.${payload}.${sig.slice(0, -1)}${sig.endsWith('A') ? 'B' : 'A'}`, // always differs
       `${v}.${payload}.`,
       `v2.${payload}.${sig}`,
       `${payload}.${sig}`,
