@@ -43,7 +43,8 @@ export function buildRequest({ system, parts, schema, maxOutputTokens }, config 
     system_instruction: system,
     input: parts.join('\n\n'),
     response_format: { type: 'text', mime_type: 'application/json', schema },
-    generation_config: { max_output_tokens: maxOutputTokens, temperature: 0.2 },
+    // No temperature: the changelog (2026-07-21) deprecates temperature, top_p and top_k.
+    generation_config: { max_output_tokens: maxOutputTokens },
     store: false,
   };
 }
@@ -90,7 +91,7 @@ function toLlmError(err) {
  *   bad_request | empty_output | invalid_json | unknown
  */
 export async function generateJson(
-  { system, parts, schema, maxOutputTokens = 800, timeoutMs },
+  { system, parts, schema, maxOutputTokens = 800, timeoutMs, inspect },
   config = env,
 ) {
   const ai = client(config);
@@ -102,8 +103,10 @@ export async function generateJson(
       retries: { strategy: 'none' }, // retries are ours: each call must pass the budget first
     });
   } catch (err) {
+    inspect?.({ error: err }); // for the smoke script only: it shows the raw error text
     throw toLlmError(err);
   }
+  inspect?.({ interaction });
   const text = outputText(interaction);
   if (!text) throw new LlmError('empty_output');
   let json;

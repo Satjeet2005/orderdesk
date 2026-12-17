@@ -62,7 +62,9 @@ A lead enters from the hosted or embedded enquiry form, or is typed in by hand. 
 
 **Free-tier data use. Read this before connecting real leads.** On Google's free Gemini tier, the input you send may be used by Google to improve its products. Real client leads must therefore never reach the free tier. Until `GEMINI_TIER=paid` is set, AI runs only for the seeded demo agency and sandbox agencies, whose data is fictional; every other agency's leads are marked "AI not enabled".
 
-**[PLACEHOLDER: evaluation results. No evaluation has been run and no live model call has been made.]**
+The daily call limits (`AI_DAILY_CALLS_GLOBAL=250` and the per-agency numbers) are **guesses** until the real free-tier numbers are confirmed in AI Studio; calls are spaced at least 6 seconds apart, and the global counter follows Google's Pacific-time reset.
+
+**[PLACEHOLDER: evaluation results. No evaluation has been run.]** One real smoke call (one triage, one draft, fictional data) succeeded on 2026-12-17; see the engineering notes.
 
 ## Architecture and tenancy
 

@@ -188,6 +188,11 @@ describe('env validation: job and AI settings', () => {
     JWT_REFRESH_SECRET: 'b'.repeat(16),
   };
 
+  it('an empty GEMINI_API_KEY means "not configured", not an invalid environment', () => {
+    expect(parseEnv({ ...base, GEMINI_API_KEY: '' }).GEMINI_API_KEY).toBeUndefined();
+    expect(parseEnv({ ...base, GEMINI_API_KEY: 'k' }).GEMINI_API_KEY).toBe('k');
+  });
+
   it('has the documented defaults', () => {
     const e = parseEnv(base);
     expect(e).toMatchObject({
@@ -196,7 +201,7 @@ describe('env validation: job and AI settings', () => {
       AI_DAILY_CALLS_PER_AGENCY: 40,
       AI_DAILY_CALLS_SANDBOX_AGENCY: 25,
       AI_DAILY_CALLS_GLOBAL: 250,
-      AI_MIN_INTERVAL_MS: 4000,
+      AI_MIN_INTERVAL_MS: 6000,
     });
   });
 

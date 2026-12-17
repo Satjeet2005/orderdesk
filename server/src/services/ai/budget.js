@@ -18,6 +18,12 @@ export function dayKey(date = new Date(), timeZone = env.TZ_APP) {
   }).format(date);
 }
 
+/**
+ * Google resets the free-tier daily quota at midnight Pacific time and counts it per project, so the
+ * deployment-wide counter follows THAT day. Per-agency budgets stay on the app's own day (TZ_APP).
+ */
+export const GLOBAL_QUOTA_TZ = 'America/Los_Angeles';
+
 /** Daily call limit for an agency: sandbox agencies get the lower one. */
 export const agencyLimit = ({ isSandbox }, config = env) =>
   isSandbox ? config.AI_DAILY_CALLS_SANDBOX_AGENCY : config.AI_DAILY_CALLS_PER_AGENCY;
@@ -87,7 +93,7 @@ async function takeGlobalSlot(day, now, cap, minIntervalMs) {
 /**
  * Reserves one model call for an agency. Call before every request to the model.
  * `origin`: 'auth' (default: a signed-in person acted) or 'public' (automatic triage of a public lead), see AI_DEMO_RESERVE.
- * @returns {Promise<{ ok: true, day: string } | { ok: false, reason: 'agency_cap' | 'global_cap' | 'too_soon', retryAfterMs?: number }>}
+ * @returns {Promise<{ ok: true, day: string, globalDay: string } | { ok: false, reason: 'agency_cap' | 'global_cap' | 'too_soon', retryAfterMs?: number }>}
  *   `agency_cap` and `global_cap` mean "no more today" (the job fails with `budget_exhausted`);
  *   `too_soon` means "try again in retryAfterMs" (the job is deferred, it is not a failure).
  */
@@ -96,6 +102,7 @@ export async function reserveCall(
   { now = new Date(), config = env } = {},
 ) {
   const day = dayKey(now, config.TZ_APP);
+  const globalDay = dayKey(now, GLOBAL_QUOTA_TZ);
   // 'public' = triage of a lead that came in through the open form or webhook: it may use only
   // (limit - reserve) calls. 'auth' = a signed-in person pressed Re-run or Draft: the full limit.
   const limit = agencyLimit({ isSandbox }, config);
@@ -103,7 +110,7 @@ export async function reserveCall(
   const agency = await takeAgencySlot(agencyId, day, allowed);
   if (!agency.ok) return { ok: false, reason: 'agency_cap' };
   const global = await takeGlobalSlot(
-    day,
+    globalDay,
     now,
     config.AI_DAILY_CALLS_GLOBAL,
     config.AI_MIN_INTERVAL_MS,
@@ -112,7 +119,7 @@ export async function reserveCall(
     await releaseAgencySlot(agencyId, day); // the agency did nothing wrong: give its slot back
     return global;
   }
-  return { ok: true, day };
+  return { ok: true, day, globalDay };
 }
 
 async function releaseAgencySlot(agencyId, day) {
@@ -120,18 +127,27 @@ async function releaseAgencySlot(agencyId, day) {
 }
 
 /** Gives a reservation back when the model was never actually called. */
-export async function releaseCall({ agencyId, day }) {
+export async function releaseCall({ agencyId, day, globalDay = day }) {
   await releaseAgencySlot(agencyId, day);
-  await AiUsage.updateOne({ agencyId: null, day, calls: { $gt: 0 } }, { $inc: { calls: -1 } });
+  await AiUsage.updateOne(
+    { agencyId: null, day: globalDay, calls: { $gt: 0 } },
+    { $inc: { calls: -1 } },
+  );
 }
 
 /** Adds the tokens a finished call used, for the agency and for the deployment. */
-export async function recordTokens({ agencyId, day, inputTokens = 0, outputTokens = 0 }) {
+export async function recordTokens({
+  agencyId,
+  day,
+  globalDay = day,
+  inputTokens = 0,
+  outputTokens = 0,
+}) {
   const safe = (n) => (Number.isSafeInteger(n) && n > 0 ? n : 0);
   const inc = { inputTokens: safe(inputTokens), outputTokens: safe(outputTokens) };
   if (inc.inputTokens === 0 && inc.outputTokens === 0) return;
   await AiUsage.updateOne({ agencyId, day }, { $inc: inc });
-  await AiUsage.updateOne({ agencyId: null, day }, { $inc: inc });
+  await AiUsage.updateOne({ agencyId: null, day: globalDay }, { $inc: inc });
 }
 
 /** What an agency has used today, for the UI and for tests. */

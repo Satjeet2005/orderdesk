@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { env } from '../src/config/env.js';
 import { AiUsage } from '../src/models/AiUsage.js';
 import {
+  GLOBAL_QUOTA_TZ,
   dayKey,
   agencyLimit,
   reserveCall,
@@ -55,11 +56,11 @@ describe('limits', () => {
     expect(agencyLimit({ isSandbox: false }, cfg())).toBe(10);
     expect(agencyLimit({ isSandbox: true }, cfg())).toBe(4);
   });
-  it('the shipped defaults are 40 / 25 / 250 / 4000 ms', () => {
+  it('the shipped defaults are 40 / 25 / 250 / 6000 ms (6 s keeps clear of a 15-per-minute limit)', () => {
     expect(env.AI_DAILY_CALLS_PER_AGENCY).toBe(40);
     expect(env.AI_DAILY_CALLS_SANDBOX_AGENCY).toBe(25);
     expect(env.AI_DAILY_CALLS_GLOBAL).toBe(250);
-    expect(env.AI_MIN_INTERVAL_MS).toBe(4000);
+    expect(env.AI_MIN_INTERVAL_MS).toBe(6000);
   });
 });
 
@@ -368,5 +369,79 @@ describe('AI_DEMO_RESERVE: public triage may not use the calls kept for signed-i
 
   it('the shipped default reserve is 10', () => {
     expect(env.AI_DEMO_RESERVE).toBe(10);
+  });
+});
+
+describe('the deployment-wide counter follows the Pacific day (Google resets quota at midnight PT)', () => {
+  const g = (iso) => ({ now: new Date(iso) });
+  const globalCalls = async (day) =>
+    (await AiUsage.findOne({ agencyId: null, day }).lean())?.calls ?? 0;
+
+  it('the quota time zone is America/Los_Angeles, the agency day stays on TZ_APP', () => {
+    expect(GLOBAL_QUOTA_TZ).toBe('America/Los_Angeles');
+  });
+
+  it('winter: the global cap resets at 08:00 UTC (midnight PST), not at midnight India or UTC', async () => {
+    const cap = { AI_DAILY_CALLS_GLOBAL: 2 };
+    const a = newAgency();
+    const b = newAgency();
+    const c = newAgency();
+    const before = await reserve(a, cap, g('2026-12-17T07:58:00Z'));
+    const before2 = await reserve(b, cap, g('2026-12-17T07:59:00Z'));
+    expect([before.ok, before2.ok]).toEqual([true, true]);
+    expect(before.globalDay).toBe('2026-12-16');
+    // One second before midnight Pacific: still yesterday's quota, so the cap holds.
+    expect(await reserve(c, cap, g('2026-12-17T07:59:59Z'))).toEqual({
+      ok: false,
+      reason: 'global_cap',
+    });
+    // Midnight Pacific: a new quota day.
+    const after = await reserve(c, cap, g('2026-12-17T08:00:00Z'));
+    expect(after).toMatchObject({ ok: true, globalDay: '2026-12-17' });
+    expect(await globalCalls('2026-12-16')).toBe(2);
+    expect(await globalCalls('2026-12-17')).toBe(1);
+  });
+
+  it('summer (daylight saving): the reset is at 07:00 UTC', async () => {
+    const cap = { AI_DAILY_CALLS_GLOBAL: 1 };
+    expect((await reserve(newAgency(), cap, g('2026-07-15T06:59:00Z'))).globalDay).toBe(
+      '2026-07-14',
+    );
+    expect(await reserve(newAgency(), cap, g('2026-07-15T06:59:30Z'))).toMatchObject({
+      ok: false,
+      reason: 'global_cap',
+    });
+    expect((await reserve(newAgency(), cap, g('2026-07-15T07:00:00Z'))).globalDay).toBe(
+      '2026-07-15',
+    );
+  });
+
+  it('the agency allowance does NOT reset at the Pacific midnight: it stays on the India day', async () => {
+    const a = newAgency();
+    const over = { AI_DAILY_CALLS_PER_AGENCY: 1 };
+    expect((await reserve(a, over, g('2026-12-17T07:59:00Z'))).ok).toBe(true); // 13:29 IST
+    expect(await reserve(a, over, g('2026-12-17T08:01:00Z'))).toEqual({
+      ok: false,
+      reason: 'agency_cap',
+    }); // 13:31 IST, same IST day
+    expect((await reserve(a, over, g('2026-12-17T18:31:00Z'))).ok).toBe(true); // 00:01 IST next day
+  });
+
+  it("a refused global call does not use up the next Pacific day's quota, and tokens land on the global day they belong to", async () => {
+    const a = newAgency();
+    const r = await reserve(a, {}, g('2026-12-17T07:59:00Z'));
+    await recordTokens({
+      agencyId: a,
+      day: r.day,
+      globalDay: r.globalDay,
+      inputTokens: 5,
+      outputTokens: 7,
+    });
+    expect((await AiUsage.findOne({ agencyId: null, day: '2026-12-16' }).lean()).inputTokens).toBe(
+      5,
+    );
+    expect(await AiUsage.findOne({ agencyId: null, day: '2026-12-17' }).lean()).toBeNull();
+    await releaseCall({ agencyId: a, day: r.day, globalDay: r.globalDay });
+    expect(await globalCalls('2026-12-16')).toBe(0);
   });
 });

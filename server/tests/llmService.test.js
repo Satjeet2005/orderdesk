@@ -62,7 +62,7 @@ describe('the outgoing request', () => {
       system_instruction: 'S',
       input: 'a\n\nb',
       response_format: { type: 'text', mime_type: 'application/json', schema },
-      generation_config: { max_output_tokens: 50, temperature: 0.2 },
+      generation_config: { max_output_tokens: 50 },
       store: false,
     });
   });

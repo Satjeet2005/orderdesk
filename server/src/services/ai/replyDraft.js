@@ -142,6 +142,7 @@ export async function generateReplyDraft(
     await recordTokens({
       agencyId: lead.agencyId,
       day: reservation.day,
+      globalDay: reservation.globalDay,
       inputTokens: result.inputTokens,
       outputTokens: result.outputTokens,
     });

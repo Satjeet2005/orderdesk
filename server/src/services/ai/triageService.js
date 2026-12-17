@@ -107,6 +107,7 @@ export async function runTriage(job, { now = new Date(), config = env, llm = gen
     await recordTokens({
       agencyId: lead.agencyId,
       day: reservation.day,
+      globalDay: reservation.globalDay,
       inputTokens: result.inputTokens,
       outputTokens: result.outputTokens,
     });
