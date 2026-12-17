@@ -278,7 +278,7 @@ Existing fields stay (`name`, `email` unique, `passwordHash` select:false, `refr
 - `clinic`: `treatment`, `preferredDate` (ISO date or null).
 - `coaching`: `course`, `studentClass`.
 
-Indexes (amended in Sprint 1 slice 9: every index that serves a sort ends in the `_id` tie-breaker, because the lists sort by `_id` last and an index without it forces an in-memory sort of the whole tenant; measured with `server/scripts/explainQueries.js`, see `docs/engineering-notes.md`): `{ businessId: 1, status: 1, createdAt: -1, _id: -1 }`, `{ businessId: 1, createdAt: -1, _id: -1 }`, `{ agencyId: 1, createdAt: -1 }`, `{ businessId: 1, 'contact.phone': 1, createdAt: -1 }`, `{ businessId: 1, nextFollowUpAt: 1, _id: 1 }`, `{ businessId: 1, firstResponseAt: 1, createdAt: 1, _id: 1 }`, `{ businessId: 1, 'ai.score': -1, createdAt: -1, _id: -1 }` (hot-first sort), unique partial `{ businessId: 1, source: 1, externalId: 1 }` where `externalId` exists.
+Indexes (amended in Sprint 1 slice 9: every index that serves a sort ends in the `_id` tie-breaker, because the lists sort by `_id` last and an index without it forces an in-memory sort of the whole tenant; measured with `server/scripts/explainQueries.js`, see `docs/engineering-notes.md`): `{ businessId: 1, status: 1, createdAt: -1, _id: -1 }`, `{ businessId: 1, createdAt: -1, _id: -1 }`, `{ agencyId: 1, createdAt: -1 }`, `{ businessId: 1, 'contact.phone': 1, createdAt: -1 }`, `{ businessId: 1, nextFollowUpAt: 1, _id: 1 }`, `{ businessId: 1, firstResponseAt: 1, createdAt: 1, _id: 1 }`, `{ businessId: 1, 'ai.score': -1, createdAt: -1, _id: -1 }` (hot-first sort), unique partial `{ businessId: 1, source: 1, externalId: 1 }` where `externalId` exists, and (Sprint 2) `{ createdAt: 1, _id: 1 }` named `ai_pending_sweep`, partial on `ai.status: 'pending'`, which serves the job sweeper's cross-tenant scan and holds only pending leads.
 
 ### 7.5 `Reply`
 `agencyId`, `businessId`, `leadId` (indexed), `channel` (`whatsapp | email`), `language`, `draftText`, `finalText`, `origin` (`ai | manual`), `status` (`draft | sent | discarded`), `openedAt`, `sentAt`, `createdBy`, `sentBy`, `model`, `promptVersion`, `guardrailFlags[]`.
@@ -290,7 +290,7 @@ Indexes (amended in Sprint 1 slice 9: every index that serves a sort ends in the
 `agencyId`, `businessId`, `month` (`YYYY-MM`), `source` (`meta_ads | google_ads | other`), `amountPaise` (int ≥ 0). Unique `{ businessId, month, source }`.
 
 ### 7.8 `Job`
-`type` (`triage_lead | generate_report | purge_sandbox | demo_reset`), `payload`, `agencyId?`, `status` (`queued | running | done | failed`), `runAt`, `attempts`, `maxAttempts` (default 4), `lockedUntil`, `lastError`. Index `{ status: 1, runAt: 1 }`. Completed jobs get a TTL (e.g. 7 days via `finishedAt` TTL index).
+`type` (`triage_lead | generate_report | purge_sandbox | demo_reset`), `payload` (ids only, never personal data), `agencyId?`, `status` (`queued | running | done | failed`), `runAt`, `attempts`, `maxAttempts` (default 4), `lockedUntil`, `lockId` (random per claim; only its holder may finish or fail the job), `lastError` (a short code such as `budget_exhausted`, never free text), `dedupeKey?` (Sprint 2 amendment: unique partial index `{ dedupeKey: 1 }` where `dedupeKey` exists and `status` is `queued` or `running`, so a second enqueue of the same work is a no-op and a finished job frees the key), `finishedAt`. Indexes: `{ status: 1, runAt: 1 }`, the dedupe index, and a TTL index on `finishedAt` (7 days; done and failed jobs).
 
 ### 7.9 `ImportPreview`
 `businessId`, `agencyId`, `createdBy`, `rows` (normalised, max 500), `errors` (per row), `expiresAt` (TTL index, 1 hour).
@@ -299,7 +299,7 @@ Indexes (amended in Sprint 1 slice 9: every index that serves a sort ends in the
 `agencyId`, `businessId`, `source`, `createdAtOriginal`, `deletedAt`, `deletedBy`, `reason`. **No personal data.**
 
 ### 7.11 `AiUsage`
-`agencyId`, `day` (`YYYY-MM-DD` in `TZ_APP`), `calls`, `inputTokens`, `outputTokens`. Unique `{ agencyId, day }`.
+`agencyId`, `day` (`YYYY-MM-DD` in `TZ_APP`), `calls`, `inputTokens`, `outputTokens`. Unique `{ agencyId, day }`. Sprint 2 amendment: the document with `agencyId: null` is the deployment-wide counter for that day (global cap), and it also holds `lastCallAt`, which spaces model calls out across all processes (`AI_MIN_INTERVAL_MS`). Reservation is one conditional upsert per counter, so parallel callers can never exceed a limit.
 
 ---
 

@@ -1,0 +1,265 @@
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import mongoose from 'mongoose';
+import { env } from '../src/config/env.js';
+import { AiUsage } from '../src/models/AiUsage.js';
+import {
+  dayKey,
+  agencyLimit,
+  reserveCall,
+  releaseCall,
+  recordTokens,
+  usageToday,
+} from '../src/services/ai/budget.js';
+import { startDb, stopDb, clearDb } from './helpers/db.js';
+
+const NOW = new Date('2026-12-17T10:00:00.000Z'); // 15:30 in Asia/Kolkata
+const cfg = (over = {}) => ({
+  ...env,
+  TZ_APP: 'Asia/Kolkata',
+  AI_DAILY_CALLS_PER_AGENCY: 10,
+  AI_DAILY_CALLS_SANDBOX_AGENCY: 4,
+  AI_DAILY_CALLS_GLOBAL: 10_000,
+  AI_MIN_INTERVAL_MS: 0,
+  ...over,
+});
+const newAgency = () => new mongoose.Types.ObjectId();
+const callsOf = async (agencyId, day = '2026-12-17') =>
+  (await AiUsage.findOne({ agencyId, day }).lean())?.calls ?? 0;
+const reserve = (agencyId, over = {}, opts = {}) =>
+  reserveCall(
+    { agencyId, isSandbox: opts.isSandbox ?? false },
+    { now: opts.now ?? NOW, config: cfg(over) },
+  );
+
+beforeAll(async () => {
+  await startDb();
+  await AiUsage.init();
+});
+afterAll(stopDb);
+beforeEach(clearDb);
+
+describe('dayKey: the day is in TZ_APP, not UTC', () => {
+  it('Asia/Kolkata flips at 18:30 UTC', () => {
+    expect(dayKey(new Date('2026-12-17T18:29:59.999Z'), 'Asia/Kolkata')).toBe('2026-12-17');
+    expect(dayKey(new Date('2026-12-17T18:30:00.000Z'), 'Asia/Kolkata')).toBe('2026-12-18');
+    expect(dayKey(new Date('2026-12-17T18:30:00.000Z'), 'UTC')).toBe('2026-12-17');
+  });
+  it('zero-pads month and day and defaults to the configured zone', () => {
+    expect(dayKey(new Date('2026-01-05T04:00:00Z'), 'Asia/Kolkata')).toBe('2026-01-05');
+    expect(dayKey(NOW)).toBe(dayKey(NOW, env.TZ_APP));
+  });
+});
+
+describe('limits', () => {
+  it('sandbox agencies get the lower limit', () => {
+    expect(agencyLimit({ isSandbox: false }, cfg())).toBe(10);
+    expect(agencyLimit({ isSandbox: true }, cfg())).toBe(4);
+  });
+  it('the shipped defaults are 40 / 25 / 250 / 4000 ms', () => {
+    expect(env.AI_DAILY_CALLS_PER_AGENCY).toBe(40);
+    expect(env.AI_DAILY_CALLS_SANDBOX_AGENCY).toBe(25);
+    expect(env.AI_DAILY_CALLS_GLOBAL).toBe(250);
+    expect(env.AI_MIN_INTERVAL_MS).toBe(4000);
+  });
+});
+
+describe('per-agency daily reservation', () => {
+  it('allows exactly `limit` calls, then refuses with agency_cap', async () => {
+    const a = newAgency();
+    for (let i = 0; i < 10; i += 1) expect((await reserve(a)).ok).toBe(true);
+    expect(await reserve(a)).toEqual({ ok: false, reason: 'agency_cap' });
+    expect(await reserve(a)).toEqual({ ok: false, reason: 'agency_cap' });
+    expect(await callsOf(a)).toBe(10);
+  });
+
+  it('a sandbox agency stops at its lower limit', async () => {
+    const a = newAgency();
+    const results = [];
+    for (let i = 0; i < 6; i += 1) results.push((await reserve(a, {}, { isSandbox: true })).ok);
+    expect(results).toEqual([true, true, true, true, false, false]);
+  });
+
+  it('agencies do not share an allowance', async () => {
+    const [a, b] = [newAgency(), newAgency()];
+    for (let i = 0; i < 10; i += 1) await reserve(a);
+    expect((await reserve(a)).ok).toBe(false);
+    expect((await reserve(b)).ok).toBe(true);
+  });
+
+  it('a new day starts a new allowance (the day follows TZ_APP)', async () => {
+    const a = newAgency();
+    const lateIst = new Date('2026-12-17T18:29:00Z'); // 23:59 IST, still the 17th
+    const nextIst = new Date('2026-12-17T18:31:00Z'); // 00:01 IST, the 18th
+    for (let i = 0; i < 10; i += 1) await reserve(a, {}, { now: lateIst });
+    expect((await reserve(a, {}, { now: lateIst })).ok).toBe(false);
+    expect((await reserve(a, {}, { now: nextIst })).ok).toBe(true);
+    expect(await callsOf(a, '2026-12-17')).toBe(10);
+    expect(await callsOf(a, '2026-12-18')).toBe(1);
+  });
+
+  it('a limit of 0 refuses without writing anything', async () => {
+    const a = newAgency();
+    expect(await reserve(a, { AI_DAILY_CALLS_PER_AGENCY: 0 })).toEqual({
+      ok: false,
+      reason: 'agency_cap',
+    });
+    expect(await AiUsage.countDocuments()).toBe(0);
+  });
+
+  it('30 parallel callers for a limit of 10: exactly 10 get through, however often it is tried', async () => {
+    for (let round = 0; round < 8; round += 1) {
+      const a = newAgency(); // a fresh agency each round also races on creating the day's document
+      const results = await Promise.all(Array.from({ length: 30 }, () => reserve(a)));
+      expect(
+        results.filter((r) => r.ok),
+        `round ${round}`,
+      ).toHaveLength(10);
+      expect(await callsOf(a)).toBe(10);
+    }
+  });
+
+  it('parallel callers across many agencies each get exactly their own allowance', async () => {
+    const agencies = Array.from({ length: 5 }, newAgency);
+    const results = await Promise.all(
+      agencies.flatMap((a) =>
+        Array.from({ length: 14 }, () => reserve(a).then((r) => [String(a), r.ok])),
+      ),
+    );
+    for (const a of agencies) {
+      expect(results.filter(([id, ok]) => id === String(a) && ok)).toHaveLength(10);
+    }
+  });
+});
+
+describe('global cap', () => {
+  it('stops everyone at the cap, and the agencies that were refused keep their slots', async () => {
+    const agencies = Array.from({ length: 6 }, newAgency);
+    const results = await Promise.all(
+      agencies.flatMap((a) =>
+        Array.from({ length: 4 }, () => reserve(a, { AI_DAILY_CALLS_GLOBAL: 7 }).then((r) => r)),
+      ),
+    );
+    expect(results.filter((r) => r.ok)).toHaveLength(7);
+    expect(results.filter((r) => !r.ok).every((r) => r.reason === 'global_cap')).toBe(true);
+    const total = (await Promise.all(agencies.map((a) => callsOf(a)))).reduce((s, n) => s + n, 0);
+    expect(total).toBe(7); // refused calls were refunded to their agency
+    expect(await callsOf(null)).toBe(7);
+  });
+
+  it('a global cap of 0 refuses everything', async () => {
+    expect(await reserve(newAgency(), { AI_DAILY_CALLS_GLOBAL: 0 })).toEqual({
+      ok: false,
+      reason: 'global_cap',
+    });
+  });
+});
+
+describe('minimum interval between calls (deployment-wide)', () => {
+  const spaced = { AI_MIN_INTERVAL_MS: 4000 };
+  const at = (ms) => ({ now: new Date(NOW.getTime() + ms) });
+
+  it('a call too soon after the last is deferred with the time to wait, and costs the agency nothing', async () => {
+    const a = newAgency();
+    expect((await reserve(a, spaced, at(0))).ok).toBe(true);
+    const early = await reserve(a, spaced, at(1000));
+    expect(early).toEqual({ ok: false, reason: 'too_soon', retryAfterMs: 3000 });
+    expect(await callsOf(a)).toBe(1);
+    expect((await reserve(a, spaced, at(3999))).ok).toBe(false);
+    expect((await reserve(a, spaced, at(4000))).ok).toBe(true);
+    expect(await callsOf(a)).toBe(2);
+  });
+
+  it('applies across agencies', async () => {
+    expect((await reserve(newAgency(), spaced, at(0))).ok).toBe(true);
+    expect((await reserve(newAgency(), spaced, at(500))).reason).toBe('too_soon');
+  });
+
+  it('ten simultaneous callers: exactly one goes first', async () => {
+    for (let round = 0; round < 6; round += 1) {
+      await clearDb();
+      const results = await Promise.all(
+        Array.from({ length: 10 }, () => reserve(newAgency(), spaced, at(0))),
+      );
+      expect(
+        results.filter((r) => r.ok),
+        `round ${round}`,
+      ).toHaveLength(1);
+      expect(results.filter((r) => r.reason === 'too_soon')).toHaveLength(9);
+    }
+  });
+
+  it('with an interval of 0 nothing is ever too soon', async () => {
+    const a = newAgency();
+    for (let i = 0; i < 5; i += 1)
+      expect((await reserve(a, { AI_MIN_INTERVAL_MS: 0 })).ok).toBe(true);
+  });
+});
+
+describe('releaseCall, recordTokens, usageToday', () => {
+  it('releaseCall gives a slot back to the agency and to the deployment, never below zero', async () => {
+    const a = newAgency();
+    const r = await reserve(a);
+    await releaseCall({ agencyId: a, day: r.day });
+    expect(await callsOf(a)).toBe(0);
+    expect(await callsOf(null)).toBe(0);
+    await releaseCall({ agencyId: a, day: r.day });
+    expect(await callsOf(a)).toBe(0);
+  });
+
+  it('recordTokens adds up for the agency and the deployment and ignores junk', async () => {
+    const a = newAgency();
+    const { day } = await reserve(a);
+    await recordTokens({ agencyId: a, day, inputTokens: 120, outputTokens: 30 });
+    await recordTokens({ agencyId: a, day, inputTokens: 80, outputTokens: 20 });
+    await recordTokens({ agencyId: a, day, inputTokens: -5, outputTokens: 1.5 });
+    await recordTokens({ agencyId: a, day, inputTokens: '9', outputTokens: NaN });
+    expect(await AiUsage.findOne({ agencyId: a, day }).lean()).toMatchObject({
+      inputTokens: 200,
+      outputTokens: 50,
+      calls: 1,
+    });
+    expect(await AiUsage.findOne({ agencyId: null, day }).lean()).toMatchObject({
+      inputTokens: 200,
+      outputTokens: 50,
+    });
+  });
+
+  it('usageToday reports calls and the limit for the agency', async () => {
+    const a = newAgency();
+    await reserve(a);
+    await reserve(a);
+    expect(await usageToday({ agencyId: a }, { now: NOW, config: cfg() })).toEqual({
+      day: '2026-12-17',
+      calls: 2,
+      limit: 10,
+    });
+    expect(
+      await usageToday({ agencyId: newAgency(), isSandbox: true }, { now: NOW, config: cfg() }),
+    ).toEqual({
+      day: '2026-12-17',
+      calls: 0,
+      limit: 4,
+    });
+  });
+
+  it('AiUsage holds counters only: one unique document per agency and day', async () => {
+    const a = newAgency();
+    await reserve(a);
+    await expect(AiUsage.create({ agencyId: a, day: '2026-12-17' })).rejects.toThrow(
+      /duplicate|E11000/,
+    );
+    await expect(AiUsage.create({ agencyId: a, day: 'today' })).rejects.toThrow(/day/);
+    const allowed = [
+      '_id',
+      '__v',
+      'agencyId',
+      'day',
+      'calls',
+      'inputTokens',
+      'outputTokens',
+      'lastCallAt',
+    ];
+    const keys = Object.keys(await AiUsage.findOne({ agencyId: a }).lean());
+    expect(keys.filter((k) => !allowed.includes(k))).toEqual([]); // counters only, nothing else can appear
+  });
+});

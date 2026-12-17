@@ -179,3 +179,41 @@ describe('error handler in production', () => {
     expect(res.body.error).not.toHaveProperty('stack');
   });
 });
+
+describe('env validation: job and AI settings', () => {
+  const base = {
+    NODE_ENV: 'test',
+    MONGODB_URI: 'mongodb://localhost/x',
+    JWT_ACCESS_SECRET: 'a'.repeat(16),
+    JWT_REFRESH_SECRET: 'b'.repeat(16),
+  };
+
+  it('has the documented defaults', () => {
+    const e = parseEnv(base);
+    expect(e).toMatchObject({
+      TZ_APP: 'Asia/Kolkata',
+      JOB_POLL_MS: 2000,
+      AI_DAILY_CALLS_PER_AGENCY: 40,
+      AI_DAILY_CALLS_SANDBOX_AGENCY: 25,
+      AI_DAILY_CALLS_GLOBAL: 250,
+      AI_MIN_INTERVAL_MS: 4000,
+    });
+  });
+
+  it('rejects a time zone that does not exist, and accepts a real one', () => {
+    expect(() => parseEnv({ ...base, TZ_APP: 'Mars/Olympus' })).toThrow(/TZ_APP/);
+    expect(parseEnv({ ...base, TZ_APP: 'UTC' }).TZ_APP).toBe('UTC');
+  });
+
+  it('rejects negative or fractional limits and a poll interval that would hammer the database', () => {
+    for (const bad of [
+      { AI_DAILY_CALLS_PER_AGENCY: '-1' },
+      { AI_DAILY_CALLS_GLOBAL: '2.5' },
+      { AI_MIN_INTERVAL_MS: '-5' },
+      { JOB_POLL_MS: '10' },
+    ]) {
+      expect(() => parseEnv({ ...base, ...bad }), JSON.stringify(bad)).toThrow();
+    }
+    expect(parseEnv({ ...base, AI_DAILY_CALLS_PER_AGENCY: '0' }).AI_DAILY_CALLS_PER_AGENCY).toBe(0);
+  });
+});

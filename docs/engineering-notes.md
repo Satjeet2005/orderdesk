@@ -35,7 +35,7 @@ MongoDB makes a single-document update atomic. Where a rule must hold under conc
 
 ## Test counts
 
-Last run 2026-12-12: server 30 files, 999 tests; client 29 files, 282 tests; all passing; lint, typecheck and build clean. Re-run `npm test` in `server/` and `client/` for the current numbers.
+Last run 2026-12-17: server 37 files, 1,215 tests; client 30 files, 307 tests; all passing; lint, typecheck and build clean. Re-run `npm test` in `server/` and `client/` for the current numbers.
 
 ## Lead indexes and query plans
 
@@ -68,3 +68,21 @@ The worst-case tenant in the generated data holds 60% of the leads (30,000 of 50
 ## Search
 
 Inbox search is an escaped substring match inside one business and cannot use an index. Numbers above.
+
+## Job queue and AI budget (Sprint 2, slice 2)
+
+**Why MongoDB and not Redis/BullMQ.** The app already needs MongoDB, free hosting gives no Redis, and the volume is a few jobs per minute. A queue in the same database means no extra service to run, secure or pay for. The cost is polling (every `JOB_POLL_MS`, default 2 s) and a little load on the primary; that is fine at this volume and would be the first thing to change if it grew.
+
+**How a job is kept safe (`server/src/jobs/queue.js`).** Every state change is one atomic write whose filter holds the condition:
+- *Claim:* `findOneAndUpdate` on "queued and due" or "running with an expired lock and attempts left", oldest `runAt` first, setting a 60 s lock, a random `lockId` and `attempts + 1`. Two workers can never take the same job (tested with 10 parallel claims on one job and 8 workers draining 40 jobs, repeated).
+- *Finish or fail:* the update filter includes the `lockId` of the claim. A slow worker whose lock expired and whose job was taken over cannot overwrite the new owner's result; it just learns it lost.
+- *Retry:* back to `queued` at `now + 2^attempts * 10 s` (20 s, 40 s, 80 s), `failed` after `maxAttempts` (4). A *deferral* (the AI budget saying "not yet") puts it back without using an attempt.
+- *Stuck jobs:* a worker that died leaves a `running` job; once its lock expires another worker takes it. If it has already used every attempt it is marked `failed` with `lock_expired` instead of running a fifth time, and the handler's `onGiveUp` is told.
+- *Idempotent enqueue:* `dedupeKey` with a unique partial index over active jobs only (`triage:<leadId>`), so the sweeper and intake can both enqueue without ever creating two.
+- `lastError` is always a short code; messages from exceptions are never stored or logged because they can contain personal data. Payloads carry ids only.
+
+**The worker (`worker.js`)** is started from `server.js`, never from `createApp`, polls with a chained `setTimeout` (ticks cannot overlap), runs at most five jobs per tick one after another, and `stop()` waits for the job in progress so a shutdown does not abandon one half done. Handlers must be idempotent. The pending-lead sweeper (`sweeper.js`) is only registered once a `triage_lead` handler exists, otherwise it would queue jobs that fail with `no_handler`.
+
+**The sweeper reads across tenants on purpose.** It is a system task, not a user request, so it does not use `services/tenancy.js`; it selects ids and `agencyId` only and the jobs it makes carry the lead's own `agencyId`. It is served by a partial index (`ai_pending_sweep`) that contains only pending leads, so its cost does not grow with the collection (`tests/jobSweeper.test.js` asserts the plan uses it with no collection scan and no sort).
+
+**AI budget (`services/ai/budget.js`).** Every model call reserves first. Per agency per day (the day is in `TZ_APP`, Asia/Kolkata by default): one `findOneAndUpdate` upsert with `calls < limit` in its filter. A duplicate-key error there means either "the document exists and is full" or "two first calls raced to create it", so the document is re-read to tell them apart. Then the deployment-wide document (`agencyId: null`): one upsert with `calls < cap` and "last call at least `AI_MIN_INTERVAL_MS` ago" in the filter; if that refuses, the agency's slot is given back. Result reasons: `agency_cap` and `global_cap` mean no more today (the job fails with `budget_exhausted`), `too_soon` means retry in `retryAfterMs` (the job is deferred). Defaults 40 per agency, 25 for sandbox agencies, 250 global, 4000 ms apart are placeholders until the real per-model limits from AI Studio are known.

@@ -59,6 +59,7 @@ describe('Lead model', () => {
       { businessId: 1, firstResponseAt: 1, createdAt: 1, _id: 1 },
       { businessId: 1, 'ai.score': -1, createdAt: -1, _id: -1 },
       { businessId: 1, source: 1, externalId: 1 },
+      { createdAt: 1, _id: 1 }, // sweeper: partial, pending leads only
     ]) {
       expect(keys).toContain(JSON.stringify(key));
     }

@@ -205,6 +205,12 @@ leadSchema.index({ businessId: 1, nextFollowUpAt: 1, _id: 1 });
 leadSchema.index({ businessId: 1, firstResponseAt: 1, createdAt: 1, _id: 1 });
 // "Hot first" inbox sort (approved extension of the PRD 7.4 list).
 leadSchema.index({ businessId: 1, 'ai.score': -1, createdAt: -1, _id: -1 });
+// The job sweeper's cross-tenant scan for leads still waiting for triage. Partial, so it holds only
+// pending leads: tiny, and it never grows with the size of the collection.
+leadSchema.index(
+  { createdAt: 1, _id: 1 },
+  { name: 'ai_pending_sweep', partialFilterExpression: { 'ai.status': 'pending' } },
+);
 leadSchema.index(
   { businessId: 1, source: 1, externalId: 1 },
   { unique: true, partialFilterExpression: { externalId: { $exists: true } } },

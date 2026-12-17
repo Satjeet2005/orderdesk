@@ -23,6 +23,28 @@ const schema = z.object({
     .transform((v) => v.replace(/\/+$/, '')),
   PUBLIC_FORM_RATE_PER_HOUR: z.coerce.number().int().positive().default(20),
   APP_NAME: z.string().min(1).default('Jawab'),
+  // The time zone "a day" means for budgets, reports and the demo reset (an IANA name).
+  TZ_APP: z
+    .string()
+    .min(1)
+    .default('Asia/Kolkata')
+    .refine((tz) => {
+      try {
+        new Intl.DateTimeFormat('en-CA', { timeZone: tz });
+        return true;
+      } catch {
+        return false;
+      }
+    }, 'TZ_APP must be a valid IANA time zone, for example Asia/Kolkata'),
+  // How often the in-process worker looks for a job, in milliseconds.
+  JOB_POLL_MS: z.coerce.number().int().min(100).default(2000),
+  // AI budget (PRD 11.1). Defaults are conservative guesses until the real per-model limits from
+  // AI Studio are known; the global cap and the interval protect the shared free-tier key.
+  AI_DAILY_CALLS_PER_AGENCY: z.coerce.number().int().min(0).default(40),
+  AI_DAILY_CALLS_SANDBOX_AGENCY: z.coerce.number().int().min(0).default(25),
+  AI_DAILY_CALLS_GLOBAL: z.coerce.number().int().min(0).default(250),
+  // Least time between two model calls across the whole deployment (about 15 per minute).
+  AI_MIN_INTERVAL_MS: z.coerce.number().int().min(0).default(4000),
   // z.coerce.boolean would treat the string "false" as true, so spell it out.
   DEMO_MODE: z
     .enum(['true', 'false'])
