@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "note": "Fictional businesses for the eval. Every phone number is in the reserved demo block (+91 00000 xxxxx); every web address is on a .example domain.",
+  "businesses": {
+    "northstar": {
+      "name": "Northstar Realty (eval)",
+      "vertical": "real_estate",
+      "city": "Mohali",
+      "serviceAreas": ["Sector 70", "Sector 82", "Zirakpur"],
+      "tone": "friendly",
+      "website": "https://www.northstar-realty.example",
+      "whatsappDisplayNumber": "+910000011111",
+      "knowledge": "2BHK flats in Sector 70 start at 55 lakh. 3BHK flats in Sector 82 start at 85 lakh. Plots in Zirakpur start at 40 lakh. Site visits are free, every day 10am to 6pm. Home loan help is available through partner banks; the team confirms eligibility. Office: Phase 8, Mohali. The office closes at 2pm on Sundays."
+    },
+    "smilecare": {
+      "name": "SmileCare Dental (eval)",
+      "vertical": "clinic",
+      "city": "Chandigarh",
+      "serviceAreas": ["Sector 17", "Sector 35"],
+      "tone": "friendly",
+      "website": "https://www.smilecare-dental.example",
+      "whatsappDisplayNumber": "+910000022222",
+      "knowledge": "General consultation is ₹500. Teeth cleaning is ₹1,200. Open Monday to Saturday, 9am to 7pm. Emergency appointments are kept every day before 11am. Root canal and braces prices are confirmed after an examination."
+    },
+    "brightpath": {
+      "name": "BrightPath Coaching (eval)",
+      "vertical": "coaching",
+      "city": "Ludhiana",
+      "serviceAreas": ["Model Town", "Sarabha Nagar"],
+      "tone": "friendly",
+      "website": "https://www.brightpath-coaching.example",
+      "whatsappDisplayNumber": "+910000033333",
+      "knowledge": "Class 10 maths and science batches run Monday to Friday, 5pm to 7pm. The fee for class 10 is ₹2,500 per month. The demo class is free. New batches start on the first Monday of every month. Class 12 batches are confirmed after a short test."
+    }
+  }
+}

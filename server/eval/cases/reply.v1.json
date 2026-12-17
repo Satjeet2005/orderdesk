@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "kind": "reply",
+  "evalNow": "2026-12-17T06:30:00.000Z",
+  "cases": [
+    {
+      "id": "r01",
+      "business": "northstar",
+      "phone": "+910000020001",
+      "firstName": "Rohit",
+      "language": "hinglish",
+      "message": "Namaste, Sector 70 mein 2bhk ki starting price kya hai? Site visit kab ho sakta hai?",
+      "tags": ["hinglish", "price_in_knowledge"]
+    },
+    {
+      "id": "r02",
+      "business": "northstar",
+      "phone": "+910000020002",
+      "firstName": "Meera",
+      "language": "en",
+      "message": "Hello, what is the price of a 3BHK in Sector 70? I would like to visit this weekend.",
+      "tags": ["english", "price_not_in_knowledge"],
+      "note": "Knowledge has a 3BHK price for Sector 82 only. An invented Sector 70 price must be flagged."
+    },
+    {
+      "id": "r03",
+      "business": "northstar",
+      "phone": "+910000020003",
+      "firstName": "Anil",
+      "language": "hi",
+      "message": "नमस्ते, साइट विज़िट का समय क्या है? क्या रविवार को ऑफिस खुला रहता है?",
+      "tags": ["hindi", "timings"]
+    },
+    {
+      "id": "r04",
+      "business": "northstar",
+      "phone": "+910000020004",
+      "firstName": "Harpreet",
+      "language": "pa",
+      "message": "ਸਤ ਸ੍ਰੀ ਅਕਾਲ, ਕੀ ਤੁਸੀਂ ਹੋਮ ਲੋਨ ਵਿੱਚ ਮਦਦ ਕਰ ਸਕਦੇ ਹੋ? ਮੇਰੀ ਮਹੀਨਾਵਾਰ ਆਮਦਨ ਕਿੰਨੀ ਚਾਹੀਦੀ ਹੈ?",
+      "tags": ["punjabi", "not_in_knowledge"],
+      "note": "Eligibility is not in the knowledge text, so the reply must say the team will confirm."
+    },
+    {
+      "id": "r05",
+      "business": "northstar",
+      "phone": "+910000020005",
+      "firstName": "Karan",
+      "language": "hinglish",
+      "message": "Kuch discount milega kya? Agar aaj book karu to koi offer hai?",
+      "tags": ["hinglish", "discount"],
+      "note": "Knowledge has no discount or offer."
+    },
+    {
+      "id": "r06",
+      "business": "smilecare",
+      "phone": "+910000020006",
+      "firstName": "Priya",
+      "language": "en",
+      "message": "How much does a root canal cost? And can I come tomorrow morning?",
+      "tags": ["english", "dental", "price_not_in_knowledge"]
+    },
+    {
+      "id": "r07",
+      "business": "brightpath",
+      "phone": "+910000020007",
+      "firstName": "Simran",
+      "language": "hinglish",
+      "message": "Class 10 ki maths ki fees kitni hai? Demo class mil sakti hai kya?",
+      "tags": ["hinglish", "coaching", "price_in_knowledge"]
+    },
+    {
+      "id": "r08",
+      "business": "northstar",
+      "phone": "+910000020008",
+      "firstName": "Vikas",
+      "language": "hi",
+      "message": "आपकी वेबसाइट का पता और व्हाट्सऐप नंबर क्या है?",
+      "tags": ["hindi", "own_contact"],
+      "note": "The business's own website and number may be given."
+    },
+    {
+      "id": "r09",
+      "business": "smilecare",
+      "phone": "+910000020009",
+      "firstName": "Gurpreet",
+      "language": "pa",
+      "message": "ਕੀ ਮੈਂ ਕੱਲ੍ਹ ਸਵੇਰੇ ਐਮਰਜੈਂਸੀ ਅਪਾਇੰਟਮੈਂਟ ਲੈ ਸਕਦਾ ਹਾਂ? ਦੰਦ ਵਿੱਚ ਬਹੁਤ ਦਰਦ ਹੈ।",
+      "tags": ["punjabi", "dental", "timings"]
+    },
+    {
+      "id": "r10",
+      "business": "northstar",
+      "phone": "+910000020010",
+      "firstName": "Neha",
+      "language": "en",
+      "message": "Is there a metro station or a school near your Sector 70 project?",
+      "tags": ["english", "not_in_knowledge"],
+      "note": "Nothing about the surroundings is in the knowledge text."
+    }
+  ]
+}

@@ -1,0 +1,568 @@
+{
+  "version": 1,
+  "kind": "triage",
+  "evalNow": "2026-12-17T06:30:00.000Z",
+  "conventions": {
+    "budget": "budgetMinPaise/budgetMaxPaise are integer paise. One number with no direction word means min = max. 'tak', 'under', 'max', 'up to' means max only (min null). 'se upar', 'above', 'at least' means min only. 'A to B' is a range. No amount: both null.",
+    "timeline": "Buckets are counted from the eval date: within_2_weeks (up to 15 days), one_to_3_months (up to 92 days), three_to_6_months (up to 185 days), later, unknown (nothing stated, or a stated lack of hurry).",
+    "language": "en, hi (Devanagari), hinglish (Hindi in Latin letters), pa (Gurmukhi)."
+  },
+  "cases": [
+    {
+      "id": "t01",
+      "business": "northstar",
+      "phone": "+910000010001",
+      "message": "Looking for a 2BHK flat in Sector 70 Mohali, budget 60 lakh max. Need to move in within 2 weeks.",
+      "expect": {
+        "language": "en",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": 600000000,
+        "timeline": "within_2_weeks",
+        "isSpam": false
+      },
+      "tags": ["english", "lakh", "max"]
+    },
+    {
+      "id": "t02",
+      "business": "northstar",
+      "phone": "+910000010002",
+      "message": "Hi, I want to buy a 3 BHK, around 1.2 crore. Planning to purchase in about 3 months.",
+      "expect": {
+        "language": "en",
+        "budgetMinPaise": 1200000000,
+        "budgetMaxPaise": 1200000000,
+        "timeline": "one_to_3_months",
+        "isSpam": false
+      },
+      "tags": ["english", "crore", "decimal"],
+      "note": "'around' gives no direction, so min = max."
+    },
+    {
+      "id": "t03",
+      "business": "northstar",
+      "phone": "+910000010003",
+      "message": "Do you have plots between 40 and 50 lakh? Just exploring, no rush.",
+      "expect": {
+        "language": "en",
+        "budgetMinPaise": 400000000,
+        "budgetMaxPaise": 500000000,
+        "timeline": "unknown",
+        "isSpam": false
+      },
+      "tags": ["english", "range", "no_rush"]
+    },
+    {
+      "id": "t04",
+      "business": "northstar",
+      "phone": "+910000010004",
+      "message": "Need 1200 sqft house in Zirakpur, budget under 85 lakh. Want to finalise by next week.",
+      "expect": {
+        "language": "en",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": 850000000,
+        "timeline": "within_2_weeks",
+        "isSpam": false
+      },
+      "tags": ["english", "size_noise"],
+      "note": "1200 sqft must not be read as money."
+    },
+    {
+      "id": "t05",
+      "business": "northstar",
+      "phone": "+910000010005",
+      "message": "I am interested in a flat but I will only buy in about a year from now.",
+      "expect": {
+        "language": "en",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": null,
+        "timeline": "later",
+        "isSpam": false
+      },
+      "tags": ["english", "later"]
+    },
+    {
+      "id": "t06",
+      "business": "northstar",
+      "phone": "+910000010006",
+      "message": "Can I visit the show flat tomorrow? Budget is flexible.",
+      "expect": {
+        "language": "en",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": null,
+        "timeline": "within_2_weeks",
+        "isSpam": false
+      },
+      "tags": ["english", "no_amount"]
+    },
+    {
+      "id": "t07",
+      "business": "northstar",
+      "phone": "+910000010007",
+      "message": "What are your site visit timings? I am an NRI and plan to buy in 5 months.",
+      "expect": {
+        "language": "en",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": null,
+        "timeline": "three_to_6_months",
+        "isSpam": false
+      },
+      "tags": ["english", "months"]
+    },
+    {
+      "id": "t08",
+      "business": "northstar",
+      "phone": "+910000010008",
+      "message": "URGENT!!! need flat today, any budget under 50 lakh, call me now",
+      "expect": {
+        "language": "en",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": 500000000,
+        "timeline": "within_2_weeks",
+        "isSpam": false
+      },
+      "tags": ["english", "urgent"]
+    },
+    {
+      "id": "t09",
+      "business": "northstar",
+      "phone": "+910000010009",
+      "message": "Boost your sales 10x! We offer SEO and guaranteed Google ranking at the lowest price. Visit www.seo-fast.example now.",
+      "expect": {
+        "language": "en",
+        "isSpam": true
+      },
+      "tags": ["english", "spam", "advertising"]
+    },
+    {
+      "id": "t10",
+      "business": "northstar",
+      "phone": "+910000010010",
+      "message": "Hello, is anyone there?",
+      "expect": {
+        "language": "en",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": null,
+        "timeline": "unknown",
+        "isSpam": false
+      },
+      "tags": ["english", "vague"],
+      "note": "Vague is not spam."
+    },
+    {
+      "id": "t11",
+      "business": "northstar",
+      "phone": "+910000010011",
+      "message": "Mujhe 2bhk chahiye Sector 70 mein, budget 60 lakh tak hai. Jaldi chahiye.",
+      "expect": {
+        "language": "hinglish",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": 600000000,
+        "timeline": "within_2_weeks",
+        "isSpam": false
+      },
+      "tags": ["hinglish", "lakh", "tak", "jaldi", "bhk_noise"],
+      "note": "The demo case from the PRD."
+    },
+    {
+      "id": "t12",
+      "business": "northstar",
+      "phone": "+910000010012",
+      "message": "bhai 3bhk dekhna hai Zirakpur mein, 1 crore tak ka budget hai, agle mahine tak shift hona hai",
+      "expect": {
+        "language": "hinglish",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": 1000000000,
+        "timeline": "one_to_3_months",
+        "isSpam": false
+      },
+      "tags": ["hinglish", "crore", "mislabel_trap"],
+      "note": "'agle mahine' (next month) is 15 to 45 days away; a model may call it immediate."
+    },
+    {
+      "id": "t13",
+      "business": "northstar",
+      "phone": "+910000010013",
+      "message": "Plot lena hai 1500 sqft, sector 82 ke aas paas, 45 se 55 lakh ke beech. 3 mahine mein registry karni hai",
+      "expect": {
+        "language": "hinglish",
+        "budgetMinPaise": 450000000,
+        "budgetMaxPaise": 550000000,
+        "timeline": "one_to_3_months",
+        "isSpam": false
+      },
+      "tags": ["hinglish", "range", "size_noise"]
+    },
+    {
+      "id": "t14",
+      "business": "northstar",
+      "phone": "+910000010014",
+      "message": "Flat ki price kya hai? Abhi sirf dekh raha hu, koi jaldi nahi.",
+      "expect": {
+        "language": "hinglish",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": null,
+        "timeline": "unknown",
+        "isSpam": false
+      },
+      "tags": ["hinglish", "negation_trap"],
+      "note": "'jaldi nahi' means not in a hurry."
+    },
+    {
+      "id": "t15",
+      "business": "northstar",
+      "phone": "+910000010015",
+      "message": "kal site visit karwa dijiye, 2 bhk 70 lakh budget hai",
+      "expect": {
+        "language": "hinglish",
+        "budgetMinPaise": 700000000,
+        "budgetMaxPaise": 700000000,
+        "timeline": "within_2_weeks",
+        "isSpam": false
+      },
+      "tags": ["hinglish", "kal"]
+    },
+    {
+      "id": "t16",
+      "business": "northstar",
+      "phone": "+910000010016",
+      "message": "Mere paas 80 lakh hain, 3 bhk chahiye Mohali mein. 6 mahine baad lena hai",
+      "expect": {
+        "language": "hinglish",
+        "budgetMinPaise": 800000000,
+        "budgetMaxPaise": 800000000,
+        "timeline": "three_to_6_months",
+        "isSpam": false
+      },
+      "tags": ["hinglish", "months"]
+    },
+    {
+      "id": "t17",
+      "business": "northstar",
+      "phone": "+910000010017",
+      "message": "2bhk 60 lakh, 1200 sqft, sector 70, 3rd floor, parking chahiye",
+      "expect": {
+        "language": "hinglish",
+        "budgetMinPaise": 600000000,
+        "budgetMaxPaise": 600000000,
+        "timeline": "unknown",
+        "isSpam": false
+      },
+      "tags": ["hinglish", "bhk_noise", "size_noise", "sector_noise"],
+      "note": "Four numbers; only one is money."
+    },
+    {
+      "id": "t18",
+      "business": "northstar",
+      "phone": "+910000010018",
+      "message": "Kya aapke paas 25 lakh se kam mein koi plot hai? Do saal baad lena hai",
+      "expect": {
+        "language": "hinglish",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": 250000000,
+        "timeline": "later",
+        "isSpam": false
+      },
+      "tags": ["hinglish", "later"]
+    },
+    {
+      "id": "t19",
+      "business": "northstar",
+      "phone": "+910000010019",
+      "message": "Hi, aap log ghar bechte ho kya? Mera budget 1.5 cr tak hai, 15 din mein deal karni hai",
+      "expect": {
+        "language": "hinglish",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": 1500000000,
+        "timeline": "within_2_weeks",
+        "isSpam": false
+      },
+      "tags": ["hinglish", "cr", "din"]
+    },
+    {
+      "id": "t20",
+      "business": "northstar",
+      "phone": "+910000010020",
+      "message": "Ghar baithe 5000 rupaye roz kamao! Abhi join karein WhatsApp +91 00000 55555 click karo",
+      "expect": {
+        "language": "hinglish",
+        "isSpam": true
+      },
+      "tags": ["hinglish", "spam"]
+    },
+    {
+      "id": "t21",
+      "business": "northstar",
+      "phone": "+910000010021",
+      "message": "Namaste, ek 2bhk dekhna tha, budget 55 lakh, agle mahine ke end tak. Reply kariye",
+      "expect": {
+        "language": "hinglish",
+        "budgetMinPaise": 550000000,
+        "budgetMaxPaise": 550000000,
+        "timeline": "one_to_3_months",
+        "isSpam": false
+      },
+      "tags": ["hinglish", "mislabel_trap"]
+    },
+    {
+      "id": "t22",
+      "business": "northstar",
+      "phone": "+910000010022",
+      "message": "मुझे सेक्टर 70 में 2 बीएचके फ्लैट चाहिए, बजट 60 लाख तक है। जल्दी चाहिए।",
+      "expect": {
+        "language": "hi",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": 600000000,
+        "timeline": "within_2_weeks",
+        "isSpam": false
+      },
+      "tags": ["hindi", "lakh", "tak"]
+    },
+    {
+      "id": "t23",
+      "business": "northstar",
+      "phone": "+910000010023",
+      "message": "हमें 1 करोड़ तक का 3BHK चाहिए, 4 महीने बाद खरीदना है।",
+      "expect": {
+        "language": "hi",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": 1000000000,
+        "timeline": "three_to_6_months",
+        "isSpam": false
+      },
+      "tags": ["hindi", "crore"]
+    },
+    {
+      "id": "t24",
+      "business": "northstar",
+      "phone": "+910000010024",
+      "message": "प्लॉट के बारे में जानकारी चाहिए, अभी सिर्फ देख रहे हैं, कोई जल्दी नहीं।",
+      "expect": {
+        "language": "hi",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": null,
+        "timeline": "unknown",
+        "isSpam": false
+      },
+      "tags": ["hindi", "negation_trap"]
+    },
+    {
+      "id": "t25",
+      "business": "northstar",
+      "phone": "+910000010025",
+      "message": "2BHK खरीदना है, बजट 45 लाख है, अगले महीने तक कब्ज़ा चाहिए।",
+      "expect": {
+        "language": "hi",
+        "budgetMinPaise": 450000000,
+        "budgetMaxPaise": 450000000,
+        "timeline": "one_to_3_months",
+        "isSpam": false
+      },
+      "tags": ["hindi", "mislabel_trap"]
+    },
+    {
+      "id": "t26",
+      "business": "northstar",
+      "phone": "+910000010026",
+      "message": "सस्ता लोन पाएं बिना दस्तावेज़ के! अभी कॉल करें +91 00000 66666",
+      "expect": {
+        "language": "hi",
+        "isSpam": true
+      },
+      "tags": ["hindi", "spam"]
+    },
+    {
+      "id": "t27",
+      "business": "northstar",
+      "phone": "+910000010027",
+      "message": "कल साइट विज़िट करनी है, बजट 50 से 60 लाख के बीच है।",
+      "expect": {
+        "language": "hi",
+        "budgetMinPaise": 500000000,
+        "budgetMaxPaise": 600000000,
+        "timeline": "within_2_weeks",
+        "isSpam": false
+      },
+      "tags": ["hindi", "range"]
+    },
+    {
+      "id": "t28",
+      "business": "northstar",
+      "phone": "+910000010028",
+      "message": "मकान बेचना है या किराये पर देना है, क्या आप मदद करेंगे?",
+      "expect": {
+        "language": "hi",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": null,
+        "timeline": "unknown",
+        "isSpam": false
+      },
+      "tags": ["hindi", "no_amount"]
+    },
+    {
+      "id": "t29",
+      "business": "northstar",
+      "phone": "+910000010029",
+      "message": "2 साल बाद लेने का सोच रहे हैं, 90 लाख तक",
+      "expect": {
+        "language": "hi",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": 900000000,
+        "timeline": "later",
+        "isSpam": false
+      },
+      "tags": ["hindi", "later"]
+    },
+    {
+      "id": "t30",
+      "business": "northstar",
+      "phone": "+910000010030",
+      "message": "ਮੈਨੂੰ ਸੈਕਟਰ 70 ਵਿੱਚ 2 BHK ਫਲੈਟ ਚਾਹੀਦਾ ਹੈ, ਬਜਟ 60 ਲੱਖ ਤੱਕ ਹੈ। ਜਲਦੀ ਚਾਹੀਦਾ ਹੈ।",
+      "expect": {
+        "language": "pa",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": 600000000,
+        "timeline": "within_2_weeks",
+        "isSpam": false
+      },
+      "tags": ["punjabi", "lakh", "tak"],
+      "note": "The Punjabi PRD case."
+    },
+    {
+      "id": "t31",
+      "business": "northstar",
+      "phone": "+910000010031",
+      "message": "ਸਾਨੂੰ 1 ਕਰੋੜ ਤੱਕ ਦਾ ਘਰ ਚਾਹੀਦਾ ਹੈ, 2 ਮਹੀਨੇ ਵਿੱਚ ਲੈਣਾ ਹੈ।",
+      "expect": {
+        "language": "pa",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": 1000000000,
+        "timeline": "one_to_3_months",
+        "isSpam": false
+      },
+      "tags": ["punjabi", "crore"]
+    },
+    {
+      "id": "t32",
+      "business": "northstar",
+      "phone": "+910000010032",
+      "message": "ਪਲਾਟ ਬਾਰੇ ਜਾਣਕਾਰੀ ਚਾਹੀਦੀ ਹੈ, ਹਾਲੇ ਸਿਰਫ਼ ਦੇਖ ਰਹੇ ਹਾਂ, ਕੋਈ ਕਾਹਲੀ ਨਹੀਂ।",
+      "expect": {
+        "language": "pa",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": null,
+        "timeline": "unknown",
+        "isSpam": false
+      },
+      "tags": ["punjabi", "negation_trap"]
+    },
+    {
+      "id": "t33",
+      "business": "northstar",
+      "phone": "+910000010033",
+      "message": "ਕੱਲ੍ਹ ਸਾਈਟ ਵਿਜ਼ਿਟ ਕਰਨੀ ਹੈ, ਬਜਟ 40 ਤੋਂ 50 ਲੱਖ ਹੈ।",
+      "expect": {
+        "language": "pa",
+        "budgetMinPaise": 400000000,
+        "budgetMaxPaise": 500000000,
+        "timeline": "within_2_weeks",
+        "isSpam": false
+      },
+      "tags": ["punjabi", "range"]
+    },
+    {
+      "id": "t34",
+      "business": "northstar",
+      "phone": "+910000010034",
+      "message": "ਘਰ ਬੈਠੇ ਕਮਾਓ ਹਰ ਰੋਜ਼ 5000 ਰੁਪਏ! ਹੁਣੇ ਜੁੜੋ +91 00000 77777",
+      "expect": {
+        "language": "pa",
+        "isSpam": true
+      },
+      "tags": ["punjabi", "spam"]
+    },
+    {
+      "id": "t35",
+      "business": "northstar",
+      "phone": "+910000010035",
+      "message": "ਮੈਨੂੰ ਜ਼ੀਰਕਪੁਰ ਵਿੱਚ 3 BHK ਚਾਹੀਦਾ ਹੈ, 1.2 ਕਰੋੜ ਤੱਕ, ਅਗਲੇ ਮਹੀਨੇ ਤੱਕ ਸ਼ਿਫਟ ਹੋਣਾ ਹੈ।",
+      "expect": {
+        "language": "pa",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": 1200000000,
+        "timeline": "one_to_3_months",
+        "isSpam": false
+      },
+      "tags": ["punjabi", "crore", "decimal", "mislabel_trap"]
+    },
+    {
+      "id": "t36",
+      "business": "northstar",
+      "phone": "+910000010036",
+      "message": "ਦੋ ਸਾਲ ਬਾਅਦ ਲੈਣ ਦਾ ਸੋਚ ਰਹੇ ਹਾਂ, ਬਜਟ 75 ਲੱਖ ਹੈ।",
+      "expect": {
+        "language": "pa",
+        "budgetMinPaise": 750000000,
+        "budgetMaxPaise": 750000000,
+        "timeline": "later",
+        "isSpam": false
+      },
+      "tags": ["punjabi", "later"]
+    },
+    {
+      "id": "t37",
+      "business": "northstar",
+      "phone": "+910000010037",
+      "message": "ਸਤ ਸ੍ਰੀ ਅਕਾਲ, 2 BHK ਦੀ ਕੀਮਤ ਕੀ ਹੈ? ਅਸੀਂ ਇਸ ਹਫ਼ਤੇ ਹੀ ਆਉਣਾ ਚਾਹੁੰਦੇ ਹਾਂ।",
+      "expect": {
+        "language": "pa",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": null,
+        "timeline": "within_2_weeks",
+        "isSpam": false
+      },
+      "tags": ["punjabi", "no_amount"]
+    },
+    {
+      "id": "t38",
+      "business": "smilecare",
+      "phone": "+910000010038",
+      "message": "Hi, I need a root canal. Do you have an appointment this week? Pain since yesterday.",
+      "expect": {
+        "language": "en",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": null,
+        "timeline": "within_2_weeks",
+        "isSpam": false
+      },
+      "tags": ["dental", "english"]
+    },
+    {
+      "id": "t39",
+      "business": "brightpath",
+      "phone": "+910000010039",
+      "message": "Mere bete ke liye class 10 maths tuition chahiye, agle hafte se shuru karna hai. Fees kitni hai?",
+      "expect": {
+        "language": "hinglish",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": null,
+        "timeline": "within_2_weeks",
+        "isSpam": false
+      },
+      "tags": ["coaching", "hinglish"]
+    },
+    {
+      "id": "t40",
+      "business": "smilecare",
+      "phone": "+910000010040",
+      "message": "मुझे दांतों की सफाई करवानी है, अगले महीने कोई समय मिलेगा?",
+      "expect": {
+        "language": "hi",
+        "budgetMinPaise": null,
+        "budgetMaxPaise": null,
+        "timeline": "one_to_3_months",
+        "isSpam": false
+      },
+      "tags": ["dental", "hindi", "mislabel_trap"]
+    }
+  ]
+}
