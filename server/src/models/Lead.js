@@ -135,6 +135,10 @@ const leadSchema = new mongoose.Schema(
     ai: {
       status: { type: String, enum: AI_STATUSES, default: 'pending' },
       extracted: { type: mongoose.Schema.Types.Mixed },
+      // The visitor's own words each extracted value rests on (only real quotes, only kept values).
+      evidence: { type: mongoose.Schema.Types.Mixed },
+      // 'form' | 'rules' | 'model': who decided extracted.timeline.
+      timelineSource: { type: String, enum: ['form', 'rules', 'model'] },
       urgency: { type: String, enum: URGENCIES },
       score: { type: Number, min: 0, max: 100 },
       reasons: { type: [String], default: undefined },

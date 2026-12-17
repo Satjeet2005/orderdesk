@@ -132,6 +132,8 @@ export async function runTriage(job, { now = new Date(), config = env, llm = gen
       language: r.language,
       'ai.status': 'done',
       'ai.extracted': r.extracted,
+      'ai.evidence': r.evidence,
+      'ai.timelineSource': r.timelineSource ?? undefined,
       'ai.urgency': r.urgency,
       'ai.score': r.score,
       'ai.reasons': r.reasons,

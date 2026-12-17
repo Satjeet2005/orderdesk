@@ -398,12 +398,13 @@ function monthDays(index, now) {
 /**
  * @param {string} rawText the visitor's words
  * @param {Date} [now] injected clock (used for years, months and festivals)
- * @returns {{ bucket: string, strength: 'strong'|'weak'|null, matched: string[], negated: boolean }}
+ * @returns {{ bucket: string, strength: 'strong'|'weak'|null, matched: string[], quote: string, negated: boolean }}
+ *   `quote`: the words that decided the bucket, as read (lower-cased, digits as 0-9); '' if none.
  *   `negated`: a cue was found but cancelled ("jaldi nahi"); the caller must not fall back to a
  *   model label that would say the opposite.
  */
 export function parseTimeline(rawText, now = new Date()) {
-  const none = { bucket: 'unknown', strength: null, matched: [], negated: false };
+  const none = { bucket: 'unknown', strength: null, matched: [], quote: '', negated: false };
   if (typeof rawText !== 'string' || rawText.trim() === '') return none;
   let text = prepare(rawText.slice(0, MAX_TEXT));
   const strong = [];
@@ -413,7 +414,7 @@ export function parseTimeline(rawText, now = new Date()) {
     const start = m.index;
     const end = m.index + m[0].length;
     if (isNegated(text, start, end)) negated = true;
-    else list.push({ bucket, label });
+    else list.push({ bucket, label, quote: m[0].trim() });
     return [start, end];
   };
   const run = (re, list, onMatch) => {
@@ -489,7 +490,13 @@ export function parseTimeline(rawText, now = new Date()) {
     const buckets = new Set(list.map((x) => x.bucket));
     if (buckets.size === 0) return null;
     const bucket = buckets.size === 1 ? [...buckets][0] : 'unknown';
-    return { bucket, strength, matched: list.map((x) => x.label), negated };
+    return {
+      bucket,
+      strength,
+      matched: list.map((x) => x.label),
+      quote: bucket === 'unknown' ? '' : (list.find((x) => x.bucket === bucket)?.quote ?? ''),
+      negated,
+    };
   };
   return pick(strong, 'strong') ?? pick(weak, 'weak') ?? { ...none, negated };
 }

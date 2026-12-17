@@ -711,3 +711,59 @@ describe('timeline: our own parse of the message wins over the model label', () 
     expect((await stored(lead)).ai.extracted.timeline).toBe('unknown');
   });
 });
+
+describe('evidence: the words each kept value rests on are stored for the lead detail', () => {
+  const message =
+    'Namaste, mujhe Sector 70 Mohali ke paas 2BHK flat chahiye, budget 60 lakh tak hai. Agle mahine tak shift hona hai.';
+  const ev = {
+    intent: 'chahiye',
+    timeline: 'Agle mahine tak shift hona hai',
+    budget: '60 lakh tak',
+    location: 'Sector 70',
+    requirement: '2BHK',
+  };
+
+  it('keeps real quotes of kept values; the timeline quote is the words our parse used', async () => {
+    const { lead } = await aiFixture({ lead: { message } });
+    await run(lead, fakeLlm(triageOutput({ evidence: ev })));
+    const l = await stored(lead);
+    expect(l.ai.evidence).toEqual({
+      intent: 'chahiye',
+      timeline: 'agle mahine', // from the rules, not the model's longer quote
+      budget: '60 lakh tak',
+      location: 'Sector 70',
+      requirement: '2BHK',
+    });
+    expect(l.ai.timelineSource).toBe('rules');
+  });
+
+  it('a value that was dropped has no evidence, and a fake quote is never stored', async () => {
+    const { lead } = await aiFixture({ lead: { message } });
+    await run(
+      lead,
+      fakeLlm(triageOutput({ evidence: { ...ev, budget: 'budget 5 crore', location: 'Phase 8' } })),
+    );
+    const l = await stored(lead);
+    expect(l.ai.evidence.budget).toBe('');
+    expect(l.ai.evidence.location).toBe('');
+    expect(JSON.stringify(l.ai.evidence)).not.toMatch(/crore|Phase 8/);
+  });
+
+  it('timelineSource says form, rules or model', async () => {
+    const f = await aiFixture({ lead: { message, formAnswers: { timeline: 'later' } } });
+    await run(f.lead, fakeLlm(triageOutput({ evidence: ev })));
+    expect((await stored(f.lead)).ai.timelineSource).toBe('form');
+    const plain = '2BHK chahiye Sector 70 ke paas, sochna hai';
+    const m = await aiFixture({ lead: { message: plain } });
+    await run(
+      m.lead,
+      fakeLlm(
+        triageOutput({
+          timeline: 'within_3_months',
+          evidence: { ...ev, timeline: 'sochna hai', budget: '', location: 'Sector 70' },
+        }),
+      ),
+    );
+    expect((await stored(m.lead)).ai.timelineSource).toBe('model');
+  });
+});

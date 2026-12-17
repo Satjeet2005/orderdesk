@@ -113,6 +113,8 @@ export const toLeadDto = (lead, { user, people = {}, now = new Date() }) => ({
   ai: {
     ...toAiSummaryDto(lead.ai),
     extracted: lead.ai?.extracted ?? null,
+    evidence: lead.ai?.evidence ?? null,
+    timelineSource: lead.ai?.timelineSource ?? null,
     reasons: lead.ai?.reasons ?? [],
     isSpam: lead.ai?.isSpam ?? null,
     spamReason: lead.ai?.spamReason ?? null,

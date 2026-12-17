@@ -22,6 +22,7 @@ export function createApp({
   enableRateLimits = env.NODE_ENV !== 'test',
   publicFormLimits = {},
   webhookPerMinute = 120,
+  demoMode = env.DEMO_MODE,
 } = {}) {
   const app = express();
 
@@ -53,6 +54,13 @@ export function createApp({
   app.use(cookieParser());
 
   defineRoute(app, 'get', '/health', publicRoute(), (_req, res) => res.json({ status: 'ok' }));
+
+  // What the browser needs to know about this deployment before anyone signs in. One boolean, no
+  // secrets, no tenant data; never cached, so a switch of DEMO_MODE shows at once.
+  defineRoute(app, 'get', '/api/v1/config', publicRoute(), (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({ demoMode });
+  });
 
   app.use(createGlobalLimiter({ enabled: enableRateLimits }));
   app.use(

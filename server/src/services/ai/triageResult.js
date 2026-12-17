@@ -31,6 +31,14 @@ export function buildTriageResult({ out, verticalKeys, lead, business, now = new
   const modelTimeline =
     hasQuote(ev.timeline, message) && !parsed.negated ? out.timeline : 'unknown';
   const timeline = formTimeline ?? (parsed.bucket !== 'unknown' ? parsed.bucket : modelTimeline);
+  // Who decided the label: the visitor's form choice, our parse of the words, or the model's quote.
+  const timelineSource = formTimeline
+    ? 'form'
+    : parsed.bucket !== 'unknown'
+      ? 'rules'
+      : modelTimeline !== 'unknown'
+        ? 'model'
+        : null;
 
   const quoteOk = hasQuote(ev.budget, message);
   const text = form.budget && parseInrBudget(form.budget) ? form.budget : quoteOk ? ev.budget : '';
@@ -60,6 +68,25 @@ export function buildTriageResult({ out, verticalKeys, lead, business, now = new
     extracted[key] = v;
   }
 
+  // The words each kept value rests on, shown next to it in the lead detail. Only quotes that are
+  // really in the message, and only for values that were kept.
+  const lowered = message.normalize('NFC').toLowerCase();
+  const shown = (q) => (typeof q === 'string' && q ? clean(q, 160) : '');
+  const evidence = {
+    intent: intent !== 'other' ? shown(ev.intent) : '',
+    timeline:
+      timelineSource === 'rules'
+        ? lowered.includes(parsed.quote)
+          ? shown(parsed.quote)
+          : ''
+        : timelineSource === 'model'
+          ? shown(ev.timeline)
+          : '',
+    budget: budget.minPaise || budget.maxPaise ? (quoteOk ? shown(ev.budget) : '') : '',
+    location: locations.length ? shown(ev.location) : '',
+    requirement: extracted.requirement ? shown(ev.requirement) : '',
+  };
+
   const isSpam = out.isSpam === true;
   const { score, urgency, reasons } = scoreLead({
     extracted: Object.fromEntries(Object.entries(extracted).filter(([, v]) => v !== null)),
@@ -71,6 +98,8 @@ export function buildTriageResult({ out, verticalKeys, lead, business, now = new
   return {
     language: out.language,
     extracted,
+    evidence,
+    timelineSource,
     score,
     urgency,
     reasons,

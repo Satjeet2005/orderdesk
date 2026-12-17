@@ -47,6 +47,7 @@ const hasParam = (path) => path.includes(':');
 const STAFF_VICTIM = { actor: 'staffA1', target: 'ownerA1' };
 const TABLE = {
   'GET /health': { public: true },
+  'GET /api/v1/config': { public: true }, // one boolean (demoMode); tests/config.test.js
   'POST /api/v1/auth/register-agency': { public: true },
   'POST /api/v1/auth/login': { public: true },
   'POST /api/v1/auth/refresh': { public: true },
