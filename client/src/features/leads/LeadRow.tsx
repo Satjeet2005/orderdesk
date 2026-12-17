@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { formatAge, formatDuration } from '../../lib/time';
 import { BUSINESS_PARAM } from '../app/useSelectedBusiness';
+import { useLiveMark } from '../realtime/useRealtime';
 import { ScoreChip, StatusBadge, Tag } from './LeadBadges';
 import { sourceText } from './labels';
 import type { LeadSummary } from './types';
@@ -28,8 +29,12 @@ export function LeadRow({ lead, assigneeName, carryBusiness, now }: LeadRowProps
   const location = useLocation();
   const to = `/app/leads/${lead.id}${carryBusiness ? `?${BUSINESS_PARAM}=${lead.businessId}` : ''}`;
   const awaiting = !lead.firstResponseAt && lead.status === 'new';
+  const live = useLiveMark(lead.id);
   return (
-    <li className="rounded-lg border border-gray-200 bg-white">
+    <li
+      className={`rounded-lg border border-gray-200 bg-white ${live ? 'live-flash' : ''}`}
+      data-live={live?.kind}
+    >
       <Link
         to={to}
         state={{ from: `${location.pathname}${location.search}` }}
@@ -41,6 +46,13 @@ export function LeadRow({ lead, assigneeName, carryBusiness, now }: LeadRowProps
           {lead.contact.isDemo && <Tag tone="amber">Demo number</Tag>}
           {lead.isSpam && <Tag>Spam</Tag>}
           {lead.duplicateOf && <Tag>Possible duplicate</Tag>}
+          {/* A fixed-width slot: the word appears without moving anything. */}
+          <span
+            data-live-word
+            className="ml-auto inline-block min-w-[5rem] text-right text-xs font-semibold text-blue-900"
+          >
+            {live ? (live.kind === 'new' ? 'New' : 'Updated') : '\u00a0'}
+          </span>
         </div>
         <p className="mt-1 line-clamp-1 text-sm text-gray-700">
           {lead.messagePreview || 'No message'}

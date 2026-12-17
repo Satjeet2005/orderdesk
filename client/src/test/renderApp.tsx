@@ -4,8 +4,11 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { App } from '../App';
 import { AuthProvider } from '../features/auth/AuthProvider';
 import { resetSessionRestore } from '../features/auth/session';
+import type { SocketFactory } from '../features/realtime/controller';
+import { RealtimeProvider } from '../features/realtime/RealtimeProvider';
 import { ToastProvider } from '../features/toast/ToastProvider';
 import { clearAccessToken } from '../lib/tokenStore';
+import { mockSocketFactory } from './mockSocket';
 
 function LocationProbe() {
   const { pathname, search } = useLocation();
@@ -14,7 +17,10 @@ function LocationProbe() {
 
 // The real app shell, providers and routes, on a fake network. The caller keeps the QueryClient so
 // tests can look inside the cache.
-export function renderApp(entry: string) {
+export function renderApp(
+  entry: string,
+  realtime: { socketFactory?: SocketFactory; flushMs?: number; markMs?: number } = {},
+) {
   resetSessionRestore();
   clearAccessToken();
   const queryClient = new QueryClient({
@@ -25,7 +31,13 @@ export function renderApp(entry: string) {
       <MemoryRouter initialEntries={[entry]}>
         <ToastProvider>
           <AuthProvider>
-            <App />
+            <RealtimeProvider
+              socketFactory={realtime.socketFactory ?? mockSocketFactory().factory}
+              flushMs={realtime.flushMs ?? 0}
+              markMs={realtime.markMs}
+            >
+              <App />
+            </RealtimeProvider>
             <LocationProbe />
           </AuthProvider>
         </ToastProvider>

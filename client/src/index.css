@@ -8,3 +8,22 @@
     @apply outline-none ring-2 ring-orange-600 ring-offset-2;
   }
 }
+
+/* A row that just arrived or changed: a soft background fade AND a word (see LeadRow), so it never
+   depends on colour or motion. It only changes the background, so nothing moves. */
+@keyframes live-flash {
+  from {
+    background-color: rgb(254 243 199);
+  }
+  to {
+    background-color: rgb(255 255 255);
+  }
+}
+.live-flash {
+  animation: live-flash 2.5s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-flash {
+    animation: none;
+  }
+}

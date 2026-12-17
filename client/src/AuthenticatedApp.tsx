@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { App } from './App';
 import { AuthProvider } from './features/auth/AuthProvider';
+import { RealtimeProvider } from './features/realtime/RealtimeProvider';
 import { ToastProvider } from './features/toast/ToastProvider';
 import { queryClient } from './lib/queryClient';
 
@@ -11,7 +12,9 @@ export default function AuthenticatedApp() {
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <AuthProvider>
-          <App />
+          <RealtimeProvider>
+            <App />
+          </RealtimeProvider>
         </AuthProvider>
       </ToastProvider>
     </QueryClientProvider>

@@ -126,6 +126,8 @@ Server and client suites run with no network: the database is in memory, no exte
 - "Load more" paging is offset-based and can skip or repeat a lead if the list changes between requests.
 - Rate limits are per process and reset on restart.
 - Free-tier hosting sleeps; the first request after idle can be slow, and because the job worker runs inside the API process, AI jobs also wait until the host wakes. **[PLACEHOLDER: not measured.]**
+- Live updates need `VITE_SOCKET_URL` pointing straight at the API (WebSockets do not pass the Vercel `/api` rewrite) and `CLIENT_ORIGIN` equal to the site's exact origin. Events carry only ids and the page refetches over the normal API. Not verified on a real proxy or host. **[PLACEHOLDER: not measured.]**
+- Live highlighting covers the inbox list; the board and Today refetch quietly without marking cards.
 - Hindi and Punjabi interface and demo wording has not been reviewed by a native reader.
 - Accessibility was built in (labels, focus handling, live regions, no colour-only status) but **has not been checked with a screen reader or Lighthouse**.
 

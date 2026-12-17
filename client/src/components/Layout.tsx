@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { hasBottomNav } from '../features/app/navigation';
 import { useAuth } from '../features/auth/useAuth';
+import { ConnectionIndicator } from '../features/realtime/ConnectionIndicator';
+import { DemoBanner } from '../features/realtime/DemoBanner';
 import { APP_NAME } from '../lib/constants';
 import { BottomNav } from './BottomNav';
 import { Navbar } from './Navbar';
@@ -25,6 +27,12 @@ export function Layout() {
         Skip to main content
       </a>
       <Navbar />
+      {user && <DemoBanner />}
+      {user && pathname.startsWith('/app') && (
+        <div className="mx-auto w-full max-w-5xl px-4 pt-2 text-right">
+          <ConnectionIndicator />
+        </div>
+      )}
       <main
         id="main-content"
         tabIndex={-1}

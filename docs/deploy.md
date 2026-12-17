@@ -102,6 +102,15 @@ These numbers are starting points, not facts. Verify on the deployed site:
 - Single page app fallback: Vercel's Vite preset serves `index.html` for unknown paths. Check that
   a refresh on `/app/inbox` works.
 - Leave `VITE_API_URL` unset: the client uses relative `/api/v1` URLs.
+- Set `VITE_SOCKET_URL` to the API's own address (for example `https://jawab-api.onrender.com`).
+  Live updates use a WebSocket, and **WebSockets do not pass the Vercel rewrite** that serves
+  `/api`, so the browser has to reach the API directly. Without it the page tries its own origin,
+  the socket fails, and the connection indicator says "Offline": the app still works, it just
+  stops updating by itself. The API's `CLIENT_ORIGIN` must be exactly the site's origin, or the
+  socket is refused (the same check as CORS, no wildcards). Verify on the deployed site: open the
+  inbox in two browsers, add a lead in one, watch it appear in the other, and confirm the
+  indicator reads "Live". A free-tier host that sleeps delays the first connection and ends
+  sockets while asleep; the client reconnects and refetches.
 
 ## 4. First data
 
