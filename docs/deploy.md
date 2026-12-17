@@ -43,7 +43,11 @@ when you choose to.
 | `FORM_TOKEN_SECRET`      | no                | At least 16 random characters; signs the public form's render token. Unset: derived from `JWT_ACCESS_SECRET` with a domain label |
 | `PUBLIC_FORM_RATE_PER_HOUR` | no             | Public form submissions per IP per hour. Default 20. Counters are in memory, per process (see engineering notes) |
 
-Later sprints add variables (Gemini key, encryption key, and so on). Each sprint updates this table.
+| `SECRETS_ENC_KEY` | **yes (production refuses to start without it)** | 32 random bytes, base64 (`openssl rand -base64 32`). Encrypts the stored webhook secrets (AES-256-GCM). Losing or changing it makes every stored secret unreadable: rotate each one afterwards |
+| `PUBLIC_API_URL` | no | Where this API is reachable from outside, used to show the webhook address in Settings |
+| `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_TIER` | no | AI. Without a key, AI shows "not configured". On the free tier only demo and sandbox agencies use it |
+
+Later sprints add variables. Each sprint updates this table.
 
 ### `TRUST_PROXY_HOPS` and `req.ip`
 

@@ -10,15 +10,18 @@ import { errorHandler } from './middleware/errorHandler.js';
 import {
   createAuthLimiter,
   createGlobalLimiter,
+  createWebhookLimiter,
   createPublicFormLimiters,
 } from './middleware/rateLimiters.js';
 import { createApiRouter } from './routes/index.js';
+import { createWebhookRouter } from './routes/webhookRoutes.js';
 import { defineRoute, publicRoute } from './routes/routeMeta.js';
 
 // Rate limits are off in tests by default; the limiter test turns them on explicitly.
 export function createApp({
   enableRateLimits = env.NODE_ENV !== 'test',
   publicFormLimits = {},
+  webhookPerMinute = 120,
 } = {}) {
   const app = express();
 
@@ -38,6 +41,14 @@ export function createApp({
   );
   app.use(helmet());
   app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true }));
+  // Webhooks read their own raw body (the signature covers the exact bytes), so they are mounted
+  // before the JSON parser; the JSON parser never sees them.
+  app.use(
+    '/api/v1/webhooks',
+    createWebhookRouter({
+      limiter: createWebhookLimiter({ enabled: enableRateLimits, perMinute: webhookPerMinute }),
+    }),
+  );
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
 

@@ -310,3 +310,28 @@ describe('personal data and logs', () => {
     expect(lines.join('')).toContain('connection refused');
   });
 });
+
+describe('createLead: the fictional demo number block', () => {
+  const demoNumber = '+91 00000 12345';
+  it('only the simulated Meta source may use it; it makes a demo lead, no phone call or link can follow', async () => {
+    const { lead } = await createLead(
+      form({
+        source: 'meta_ads_sim',
+        externalId: 'lg-demo',
+        consent: undefined,
+        contact: { name: 'Demo', phone: demoNumber },
+      }),
+    );
+    expect(lead.contact).toMatchObject({ phone: '+910000012345', isDemo: true });
+  });
+  it('a public form cannot create a demo lead: the number is just an unreadable phone', async () => {
+    const { lead } = await createLead(
+      form({
+        externalId: 'wf-demo',
+        contact: { name: 'Mallory', phone: demoNumber, email: 'm@example.com' },
+      }),
+    );
+    expect(lead.contact.isDemo).toBe(false);
+    expect(lead.contact.phone).toBeUndefined();
+  });
+});

@@ -54,6 +54,7 @@ A lead enters from the hosted or embedded enquiry form, or is typed in by hand. 
 - Lead detail: notes, call log, assignment, follow-ups, timeline, duplicate link, spam toggle.
 - Today queue and a pipeline board (drag, or a "Move to..." menu that works everywhere).
 - Form settings for owners: switch on/off, consent wording, copy-able embed snippet, key rotation with a confirm step.
+- **Meta Lead Ads (simulated).** A webhook that mirrors Meta's shape (verification handshake, HMAC-SHA256 over the raw body, replay-safe by `leadgen_id`) and a "Send a test lead" button that goes through the very same verification. It is a simulation: no real Meta account or Graph API is involved, and it is labelled that way in the UI, the lead source (`meta_ads_sim`) and these docs.
 - A deterministic, fictional demo data set of about 1,500 leads over 90 days across three businesses.
 
 ## What AI does and does not do

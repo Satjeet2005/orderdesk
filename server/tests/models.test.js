@@ -140,12 +140,12 @@ describe('Business', () => {
   it('the encrypted webhook secret is never selected unless asked for explicitly', async () => {
     const agency = await createAgency();
     const business = await createBusiness(agency, {
-      meta: { secretEnc: { ciphertext: 'c', iv: 'i', tag: 't' } },
+      meta: { secretEnc: 'v1:iv:tag:c' },
     });
     const found = await Business.findById(business._id).lean();
     expect(found.meta).not.toHaveProperty('secretEnc');
     const withSecret = await Business.findById(business._id).select('+meta.secretEnc').lean();
-    expect(withSecret.meta.secretEnc).toMatchObject({ ciphertext: 'c' });
+    expect(withSecret.meta.secretEnc).toBe('v1:iv:tag:c');
   });
 });
 

@@ -5,6 +5,8 @@ import mongoose from 'mongoose';
 import { env } from '../src/config/env.js';
 import { connectDb, disconnectDb } from '../src/config/db.js';
 import { logger } from '../src/utils/logger.js';
+import { randomToken } from '../src/utils/randomToken.js';
+import { encryptSecret, secretsConfigured } from '../src/services/secrets.js';
 import { Agency } from '../src/models/Agency.js';
 import { Business } from '../src/models/Business.js';
 import { User } from '../src/models/User.js';
@@ -85,7 +87,14 @@ function buildTenants(rng, now, passwordHash) {
       consentVersion: 1,
       isEnabled: true,
     },
-    meta: { verifyToken: seededToken(rng) },
+    // The verify token is a public demo value, so it comes from the seeded PRNG. The webhook
+    // SECRET must not: a reproducible secret is a known secret. It is random at seed time and
+    // stored encrypted, so it differs on every seed run (nobody is shown it; rotate to get one).
+    meta: {
+      verifyToken: seededToken(rng),
+      secretEnc: encryptSecret(`whsec_${randomToken(32)}`),
+      secretRotatedAt: created,
+    },
     isArchived: false,
     ...stamps,
   }));
@@ -120,6 +129,11 @@ export async function runSeed({
 } = {}) {
   if (isProduction && !allowProduction) {
     throw new SeedError('Refusing to seed while NODE_ENV=production. Pass --allow-production.');
+  }
+  if (!secretsConfigured()) {
+    throw new SeedError(
+      "SECRETS_ENC_KEY is not set (or is not 32 bytes of base64). The seed encrypts each business's webhook secret with it. Generate one with: openssl rand -base64 32",
+    );
   }
   if (!Number.isInteger(leads) || leads < 0 || leads > MAX_LEADS) {
     throw new SeedError(`--leads must be an integer from 0 to ${MAX_LEADS}`);

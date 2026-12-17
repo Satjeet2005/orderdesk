@@ -214,7 +214,7 @@ describe('GET /businesses/:id', () => {
   it('never returns secretEnc, even when one is stored', async () => {
     await Business.updateOne(
       { _id: w.a1._id },
-      { 'meta.secretEnc': { ciphertext: 'CIPHER-XYZ', iv: 'IV-XYZ', tag: 'TAG-XYZ' } },
+      { 'meta.secretEnc': 'v1:IV-XYZ:TAG-XYZ:CIPHER-XYZ' },
     );
     for (const who of [w.adminA, w.ownerA1, w.staffA1]) {
       const text = JSON.stringify((await api('get', `/businesses/${w.a1._id}`, who)).body);

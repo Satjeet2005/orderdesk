@@ -45,3 +45,16 @@ export function createPublicFormLimiters({ enabled, perIpPerHour, perFormPerDay 
     }),
   };
 }
+
+// The simulated Meta webhook: per IP per minute. It is a public door, so it is limited before
+// anything about the business is looked up.
+export function createWebhookLimiter({ enabled, perMinute = 120 }) {
+  return rateLimit({
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    skip: () => !enabled,
+    windowMs: 60 * 1000,
+    limit: perMinute,
+    handler: (_req, _res, next) => next(new AppError('RATE_LIMITED', 'Too many webhook requests')),
+  });
+}

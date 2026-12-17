@@ -33,12 +33,9 @@ const businessSchema = new mongoose.Schema(
     },
     meta: {
       verifyToken: { type: String, default: () => randomToken(24) },
-      // AES-GCM ciphertext of the webhook secret (Sprint 2). Never selected by default and never
-      // returned by any endpoint.
-      secretEnc: {
-        type: { ciphertext: String, iv: String, tag: String },
-        select: false,
-      },
+      // The webhook secret, AES-256-GCM encrypted as "v1:<iv>:<tag>:<ciphertext>" (services/secrets.js).
+      // Never selected by default and never returned by any endpoint.
+      secretEnc: { type: String, select: false, maxlength: 400 },
       secretRotatedAt: Date,
     },
     isArchived: { type: Boolean, default: false },

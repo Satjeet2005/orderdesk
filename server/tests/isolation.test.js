@@ -183,6 +183,34 @@ const TABLE = {
       await Lead.countDocuments({ 'ai.status': 'pending' }),
     ],
   },
+  // ---- Simulated Meta Lead Ads (Sprint 2, slice 5). The webhook is public by design: it has no token
+  // and no tenant to cross; its own door is the HMAC, proved in tests/metaWebhook.test.js (uniform
+  // failures, raw bytes, replays). The settings and the simulator are owner/admin only.
+  'GET /api/v1/webhooks/meta-sim/:businessId': { public: true },
+  'POST /api/v1/webhooks/meta-sim/:businessId': { public: true },
+  'GET /api/v1/businesses/:id/integrations/meta': {
+    resource: 'business',
+    forbidden: [{ actor: 'staffA1', target: 'a1' }],
+  },
+  'POST /api/v1/businesses/:id/integrations/meta/rotate-secret': {
+    resource: 'business',
+    body: { confirmRotate: true },
+    forbidden: [{ actor: 'staffA1', target: 'a1' }],
+    watch: async () =>
+      JSON.stringify(
+        await Business.find()
+          .sort({ _id: 1 })
+          .select('+meta.secretEnc meta.secretRotatedAt')
+          .lean(),
+      ),
+  },
+  'POST /api/v1/businesses/:id/simulate/meta-lead': {
+    resource: 'business',
+    body: {},
+    forbidden: [{ actor: 'staffA1', target: 'a1' }],
+    watch: () => Lead.countDocuments(),
+  },
+
   // ---- Replies (Sprint 2, slice 4). Any business role works them (leads:work). A body with `text`
   // is a hand-written reply, so no model is involved in this suite.
   'GET /api/v1/leads/:id/replies': { resource: 'lead', forbidden: [] },

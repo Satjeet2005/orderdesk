@@ -1,9 +1,22 @@
 import { z } from 'zod';
-import { Lead, LEAD_SOURCES, MANUAL_CHANNELS, MAX_MESSAGE, TIMELINES } from '../models/Lead.js';
+import {
+  DEMO_PHONE_PATTERN,
+  Lead,
+  LEAD_SOURCES,
+  MANUAL_CHANNELS,
+  MAX_MESSAGE,
+  TIMELINES,
+} from '../models/Lead.js';
 import { AppError } from '../utils/AppError.js';
 import { normalizePhone } from '../utils/phone.js';
 import { evaluateSpam } from './spamRules.js';
 import { scheduleTriage } from './ai/triageScheduling.js';
+
+function demoBlockPhone(raw) {
+  const digits = String(raw ?? '').replace(/\D/g, '');
+  const candidate = `+${digits}`;
+  return digits.length === 12 && DEMO_PHONE_PATTERN.test(candidate) ? candidate : null;
+}
 
 const DUPLICATE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -25,6 +38,7 @@ const attributionInput = z
     utmSource: bounded(100),
     utmMedium: bounded(100),
     utmCampaign: bounded(100),
+    utmContent: bounded(100),
     referrerHost: bounded(100),
   })
   .partial();
@@ -85,7 +99,10 @@ export async function createLead({ scope, now = new Date(), ...input }) {
   }
 
   const rawPhone = data.contact.phone?.trim() || undefined;
-  const phone = rawPhone ? normalizePhone(rawPhone) : null;
+  // The simulated Meta source may carry numbers from the reserved fictional block (+91 00000 xxxxx);
+  // they are real in no phone network, so the lead is flagged demo and no link is ever built for it.
+  const demoPhone = data.source === 'meta_ads_sim' ? demoBlockPhone(rawPhone) : null;
+  const phone = demoPhone ?? (rawPhone ? normalizePhone(rawPhone) : null);
   const email = data.contact.email;
   const message = data.message?.trim() ?? '';
 
@@ -123,6 +140,7 @@ export async function createLead({ scope, now = new Date(), ...input }) {
       phone: phone ?? undefined,
       phoneRaw: !phone ? rawPhone : undefined,
       email,
+      isDemo: demoPhone ? true : undefined,
     }),
     message,
     formAnswers: compact(data.formAnswers),

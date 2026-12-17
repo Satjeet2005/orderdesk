@@ -59,6 +59,8 @@ const attributionSchema = new mongoose.Schema(
     utmSource: { type: String, maxlength: 100 },
     utmMedium: { type: String, maxlength: 100 },
     utmCampaign: { type: String, maxlength: 100 },
+    // The ad (for Meta Lead Ads: the ad name). Standard UTM name for it.
+    utmContent: { type: String, maxlength: 100 },
     referrerHost: { type: String, maxlength: 100 },
   },
   { _id: false },
