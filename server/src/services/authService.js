@@ -185,7 +185,7 @@ export async function refresh(token) {
       previousRefreshTokenHash: oldHash,
       refreshRotatedAt: new Date(),
     },
-    { new: true },
+    { returnDocument: 'after' },
   );
 
   if (!updated) {

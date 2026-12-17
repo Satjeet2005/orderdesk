@@ -78,7 +78,7 @@ export async function deactivateUser(actor, id) {
       $set: { isActive: false },
       $unset: { refreshTokenHash: 1, previousRefreshTokenHash: 1, refreshRotatedAt: 1 },
     },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   return toUserDto(updated);
 }

@@ -85,7 +85,7 @@ export async function updateFormSettings(user, id, patch) {
   const updated = await Business.findOneAndUpdate(
     { _id: business._id, agencyId: user.agencyId },
     update,
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   return toFormSettingsDto(updated);
 }
@@ -103,7 +103,7 @@ export async function rotateFormKey(user, id) {
   const updated = await Business.findOneAndUpdate(
     { _id: business._id, agencyId: user.agencyId, 'form.publicKey': business.form.publicKey },
     { $set: { 'form.publicKey': randomToken(24) } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!updated)
     throw new AppError(

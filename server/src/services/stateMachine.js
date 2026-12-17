@@ -82,7 +82,7 @@ export function createStateMachine({
             $inc: { version: 1 },
             $push: { statusHistory: { ...historyExtra, status: to, at: now, by: actor.id } },
           },
-          { new: true },
+          { returnDocument: 'after' },
         )
         .lean();
       if (updated) {

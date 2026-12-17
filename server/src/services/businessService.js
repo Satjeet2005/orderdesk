@@ -52,7 +52,7 @@ export async function updateBusiness(user, id, patch) {
   const updated = await Business.findOneAndUpdate(
     { _id: business._id, agencyId: user.agencyId },
     { ...(Object.keys($set).length && { $set }), ...(Object.keys($unset).length && { $unset }) },
-    { new: true, runValidators: true },
+    { returnDocument: 'after', runValidators: true },
   ).lean();
   return toBusinessDto(updated, { canConfigure: canConfigure(user) });
 }
@@ -64,7 +64,7 @@ export async function archiveBusiness(user, id) {
   const updated = await Business.findOneAndUpdate(
     { _id: business._id, agencyId: user.agencyId },
     { $set: { isArchived: true } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   return toBusinessDto(updated, { canConfigure: canConfigure(user) });
 }

@@ -322,7 +322,8 @@ export async function addNote(user, id, { type, text }) {
         ]
       : { $push: { notes: note } };
 
-  const res = await Lead.updateOne(filter, update);
+  // Mongoose 9 refuses an update pipeline unless it is opted in per call.
+  const res = await Lead.updateOne(filter, update, { updatePipeline: type === 'call' });
   if (res.matchedCount === 0) {
     // The lead was found a moment ago, so a miss means it is full (or was erased meanwhile).
     if (!(await Lead.exists(leadScope(user, lead._id)))) throw leadNotFound();
