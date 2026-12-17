@@ -86,16 +86,21 @@ async function takeGlobalSlot(day, now, cap, minIntervalMs) {
 
 /**
  * Reserves one model call for an agency. Call before every request to the model.
+ * `origin`: 'auth' (default: a signed-in person acted) or 'public' (automatic triage of a public lead), see AI_DEMO_RESERVE.
  * @returns {Promise<{ ok: true, day: string } | { ok: false, reason: 'agency_cap' | 'global_cap' | 'too_soon', retryAfterMs?: number }>}
  *   `agency_cap` and `global_cap` mean "no more today" (the job fails with `budget_exhausted`);
  *   `too_soon` means "try again in retryAfterMs" (the job is deferred, it is not a failure).
  */
 export async function reserveCall(
-  { agencyId, isSandbox = false },
+  { agencyId, isSandbox = false, origin = 'auth' },
   { now = new Date(), config = env } = {},
 ) {
   const day = dayKey(now, config.TZ_APP);
-  const agency = await takeAgencySlot(agencyId, day, agencyLimit({ isSandbox }, config));
+  // 'public' = triage of a lead that came in through the open form or webhook: it may use only
+  // (limit - reserve) calls. 'auth' = a signed-in person pressed Re-run or Draft: the full limit.
+  const limit = agencyLimit({ isSandbox }, config);
+  const allowed = origin === 'public' ? Math.max(0, limit - config.AI_DEMO_RESERVE) : limit;
+  const agency = await takeAgencySlot(agencyId, day, allowed);
   if (!agency.ok) return { ok: false, reason: 'agency_cap' };
   const global = await takeGlobalSlot(
     day,

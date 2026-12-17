@@ -3,6 +3,7 @@ import { Lead, LEAD_SOURCES, MANUAL_CHANNELS, MAX_MESSAGE, TIMELINES } from '../
 import { AppError } from '../utils/AppError.js';
 import { normalizePhone } from '../utils/phone.js';
 import { evaluateSpam } from './spamRules.js';
+import { scheduleTriage } from './ai/triageScheduling.js';
 
 const DUPLICATE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -143,6 +144,14 @@ export async function createLead({ scope, now = new Date(), ...input }) {
 
   try {
     const lead = await Lead.create(doc);
+    // Never part of saving the lead: if scheduling fails, the sweeper finds the pending lead later.
+    if (lead.ai?.status === 'pending') {
+      const { code } = await scheduleTriage(lead);
+      // The stored lead says skipped; the document we hand back must say the same.
+      if (code === 'not_configured' || code === 'ai_not_enabled') {
+        lead.set({ 'ai.status': 'skipped', 'ai.error': code });
+      }
+    }
     return { lead, created: true };
   } catch (err) {
     if (err?.code === 11000 && data.externalId) {

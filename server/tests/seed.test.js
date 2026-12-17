@@ -356,3 +356,14 @@ describe('seeded PRNG', () => {
     }
   });
 });
+
+describe('seed: the demo never triggers the model', () => {
+  it('produces zero pending-AI leads and zero jobs, and the demo agency is flagged isDemo', async () => {
+    const { Job } = await import('../src/models/Job.js');
+    await seed({ leads: 200 });
+    expect(await Lead.countDocuments()).toBe(200);
+    expect(await Lead.countDocuments({ 'ai.status': 'pending' })).toBe(0);
+    expect(await Job.countDocuments()).toBe(0);
+    expect(await Agency.countDocuments({ isDemo: true })).toBe(1);
+  });
+});

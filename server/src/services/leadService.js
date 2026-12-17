@@ -20,12 +20,12 @@ const validation = (path, message) =>
 // ---- scope helpers ----------------------------------------------------------------------------
 // Flat routes: the lead must be inside the caller's scope (agency for admins, plus business for
 // business users). Anything else is the same 404 as a missing lead; the capability comes after.
-const loadLead = async (user, id) => {
+export const loadLead = async (user, id) => {
   const lead = await Lead.findOne(tenantFilter(user, { _id: id })).lean();
   if (!lead) throw leadNotFound();
   return lead;
 };
-const leadScope = (user, id) => tenantFilter(user, { _id: id });
+export const leadScope = (user, id) => tenantFilter(user, { _id: id });
 
 async function peopleFor(lead) {
   const ids = new Set();

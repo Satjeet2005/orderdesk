@@ -51,7 +51,8 @@ describe('createLead: normalisation', () => {
     expect(lead.consent).toMatchObject({ given: true, textVersion: 1 });
     expect(lead.consent.at).toEqual(NOW);
     expect(lead.createdAt).toEqual(NOW);
-    expect(lead.ai.status).toBe('pending');
+    // No GEMINI_API_KEY in the test env: the lead says so plainly instead of waiting forever.
+    expect(lead.ai).toMatchObject({ status: 'skipped', error: 'not_configured' });
     expect(String(lead.agencyId)).toBe(String(scope.agencyId));
   });
 

@@ -4,6 +4,7 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { CAPABILITIES, ROLES } from '../src/config/constants.js';
 import { Business } from '../src/models/Business.js';
+import { Job } from '../src/models/Job.js';
 import { Lead } from '../src/models/Lead.js';
 import { User } from '../src/models/User.js';
 import { startDb, stopDb } from './helpers/db.js';
@@ -172,6 +173,15 @@ const TABLE = {
       Lead.countDocuments({ 'notes.0': { $exists: true }, firstResponseAt: { $ne: null } }),
   },
   'DELETE /api/v1/leads/:id/notes/:noteId': { resource: 'lead', forbidden: [] },
+  // ---- AI (Sprint 2). Re-run is owner/admin only; it queues one job and changes nothing else.
+  'POST /api/v1/leads/:id/triage': {
+    resource: 'lead',
+    forbidden: [{ actor: 'staffA1', target: 'leadA1' }],
+    watch: async () => [
+      await Job.countDocuments(),
+      await Lead.countDocuments({ 'ai.status': 'pending' }),
+    ],
+  },
 };
 
 // Who must get a 404 for whose resources: across agencies AND across businesses of one agency.

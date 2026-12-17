@@ -198,7 +198,9 @@ TZ_APP=Asia/Kolkata
 DEMO_MODE=false
 DEMO_SANDBOX_TTL_DAYS=7
 GEMINI_API_KEY=
-GEMINI_MODEL=                               # a fast "Flash"-class model; set from ai.google.dev
+GEMINI_MODEL=gemini-3.5-flash-lite          # confirm the ID at the first live call
+GEMINI_TIER=free                            # free | paid. On free, only isDemo/isSandbox agencies reach the model (free-tier input may be used by Google)
+AI_DEMO_RESERVE=10                          # public-form triage may use at most (daily limit - reserve) calls; Re-run and Draft may use the reserve
 GEMINI_TIMEOUT_MS=20000
 AI_DAILY_CALLS_PER_AGENCY=300
 AI_DAILY_CALLS_SANDBOX_AGENCY=40
@@ -219,7 +221,7 @@ Existing variables stay (`MONGODB_URI`, JWT secrets, `CLIENT_ORIGIN`, `TRUST_PRO
 All schemas: `timestamps: true`, strict, `lean()` for reads. Money is **integer paise** (`₹1 = 100`). Times are UTC in the DB; day bucketing uses `TZ_APP`.
 
 ### 7.1 `Agency`
-`name` (2–80), `slug` (unique), `isSandbox` (bool; true for self-signups in demo mode), `createdBy` (User). Index: unique `slug`.
+`name` (2–80), `slug` (unique), `isSandbox` (bool; true for self-signups in demo mode), `isDemo` (bool; true only for the seeded demo agency; with `isSandbox` it decides who may use the free tier), `createdBy` (User). Index: unique `slug`.
 
 ### 7.2 `Business`
 | Field | Rules |

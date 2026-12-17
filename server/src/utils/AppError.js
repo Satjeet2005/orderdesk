@@ -12,6 +12,17 @@ const STATUS_BY_CODE = {
   // A lead already holds the maximum number of notes and call logs.
   NOTE_LIMIT_REACHED: 409,
   RATE_LIMITED: 429,
+  // AI (Sprint 2). Short, honest states the UI can show: no key, not allowed on this plan, out of
+  // calls today, the model is busy right now, the model failed or answered unusably.
+  AI_NOT_CONFIGURED: 503,
+  AI_NOT_ENABLED: 403,
+  AI_BUDGET_EXHAUSTED: 429,
+  AI_BUSY: 429,
+  AI_FAILED: 502,
+  // Replies
+  REPLY_NOT_EDITABLE: 409,
+  DEMO_NUMBER: 409,
+  NO_CONTACT_FOR_CHANNEL: 409,
   INTERNAL: 500,
 };
 

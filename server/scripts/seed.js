@@ -66,7 +66,13 @@ function buildTenants(rng, now, passwordHash) {
   const created = new Date(now.getTime() - (HISTORY_DAYS + 1) * DAY);
   const stamps = { createdAt: created, updatedAt: created };
 
-  const agency = { _id: makeObjectId(rng), ...DEMO_AGENCY, isSandbox: false, ...stamps };
+  const agency = {
+    _id: makeObjectId(rng),
+    ...DEMO_AGENCY,
+    isSandbox: false,
+    isDemo: true,
+    ...stamps,
+  };
   const businesses = DEMO_BUSINESSES.map(({ key, ...fields }) => ({
     _id: makeObjectId(rng),
     key,

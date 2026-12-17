@@ -5,7 +5,7 @@ import { createApp } from './app.js';
 import { logger } from './utils/logger.js';
 import { createWorker } from './jobs/worker.js';
 import { handlers } from './jobs/handlers.js';
-import { sweepPendingLeads } from './jobs/sweeper.js';
+import { buildPeriodic } from './jobs/periodic.js';
 
 await connectDb();
 const server = http.createServer(createApp());
@@ -17,10 +17,7 @@ const worker = createWorker({
   handlers,
   pollMs: env.JOB_POLL_MS,
   logger,
-  // Only sweep for pending leads when something can triage them, or the jobs would just fail.
-  periodic: handlers.triage_lead
-    ? [{ name: 'sweep_pending_leads', everyMs: 60_000, run: (now) => sweepPendingLeads({ now }) }]
-    : [],
+  periodic: buildPeriodic(handlers),
 });
 worker.start();
 

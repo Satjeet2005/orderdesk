@@ -94,6 +94,15 @@ export function createLeadRouter() {
   );
   defineRoute(
     router,
+    'post',
+    '/leads/:id/triage',
+    capabilityRoute('leads:triage'),
+    ...auth,
+    validate({ params: idParams, query: emptyQuery, body: emptyBody }),
+    lead.rerun,
+  );
+  defineRoute(
+    router,
     'delete',
     '/leads/:id',
     capabilityRoute('leads:delete'),

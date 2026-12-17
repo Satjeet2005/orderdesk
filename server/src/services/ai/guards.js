@@ -71,6 +71,24 @@ export function wrapUntrusted(label, text, boundary, options) {
   return `<<<BEGIN ${label} ${boundary}>>>\n${body}\n<<<END ${label} ${boundary}>>>`;
 }
 
+/**
+ * Wraps a whole object of untrusted fields as ONE JSON document inside the block. Every string in it
+ * is sanitised first; JSON escaping then keeps quotes and newlines inside their string, so no field
+ * can start a new line of the prompt, forge a delimiter or break out of its value.
+ */
+export function wrapUntrustedJson(label, fields, boundary, options) {
+  const clean = (v) => {
+    if (typeof v === 'string') return sanitiseUntrusted(v, options);
+    if (Array.isArray(v)) return v.map(clean);
+    if (v && typeof v === 'object')
+      return Object.fromEntries(
+        Object.entries(v).map(([k, x]) => [sanitiseUntrusted(k, { maxLength: 60 }), clean(x)]),
+      );
+    return v;
+  };
+  return wrapUntrusted(label, JSON.stringify(clean(fields)), boundary, { maxLength: 1_000_000 });
+}
+
 const squash = (s) => s.toLowerCase().replace(/[\s\-_]+/g, '');
 
 /** True when any string in `value` (keys and values, any depth) contains any of the secrets. */
@@ -91,6 +109,43 @@ export function leaksSecret(value, secrets) {
     return false;
   };
   return walk(value);
+}
+
+const words = (text) =>
+  foldForEvidence(text)
+    .split(/[^\p{L}\p{M}\p{N}]+/u)
+    .filter(Boolean);
+
+/**
+ * True when any run of `n` consecutive words of `reference` (our system prompt) appears in any
+ * string inside `value`. A model that was talked into reciting its instructions trips this.
+ */
+export function sharesNgram(value, reference, n = 6) {
+  const ref = words(reference);
+  if (ref.length < n) return false;
+  const grams = new Set();
+  for (let i = 0; i + n <= ref.length; i += 1) grams.add(ref.slice(i, i + n).join(' '));
+  const seen = new Set();
+  const walk = (v) => {
+    if (typeof v === 'string') {
+      const w = words(v);
+      for (let i = 0; i + n <= w.length; i += 1)
+        if (grams.has(w.slice(i, i + n).join(' '))) return true;
+      return false;
+    }
+    if (v && typeof v === 'object') {
+      if (seen.has(v)) return false;
+      seen.add(v);
+      return Object.values(v).some(walk);
+    }
+    return false;
+  };
+  return walk(value);
+}
+
+/** Removes every URL, phone number and e-mail address (used for text that is only ever shown, such as a summary). */
+export function stripContactData(text) {
+  return guardReplyText(text, {}).text;
 }
 
 // ---------------------------------------------------------------- evidence quotes

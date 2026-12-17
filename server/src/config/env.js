@@ -45,6 +45,17 @@ const schema = z.object({
   AI_DAILY_CALLS_GLOBAL: z.coerce.number().int().min(0).default(250),
   // Least time between two model calls across the whole deployment (about 15 per minute).
   AI_MIN_INTERVAL_MS: z.coerce.number().int().min(0).default(4000),
+  // Calls per agency per day kept back for signed-in people (Re-run, Draft reply). Triage jobs for
+  // leads that arrived through the PUBLIC form or webhook may only use (limit - reserve), so bots
+  // on the open demo form cannot use up the calls a visitor needs for their own Re-run.
+  AI_DEMO_RESERVE: z.coerce.number().int().min(0).default(10),
+  // Gemini. The key is optional: without it AI is simply "not configured" and nothing crashes.
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  GEMINI_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
+  GEMINI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(55000).default(20000),
+  // "free": only demo and sandbox agencies may use AI (free-tier input may be used by Google to
+  // improve its products, so real client leads must never reach it). "paid": every agency.
+  GEMINI_TIER: z.enum(['free', 'paid']).default('free'),
   // z.coerce.boolean would treat the string "false" as true, so spell it out.
   DEMO_MODE: z
     .enum(['true', 'false'])

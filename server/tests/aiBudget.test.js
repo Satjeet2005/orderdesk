@@ -263,3 +263,110 @@ describe('releaseCall, recordTokens, usageToday', () => {
     expect(keys.filter((k) => !allowed.includes(k))).toEqual([]); // counters only, nothing else can appear
   });
 });
+
+describe('AI_DEMO_RESERVE: public triage may not use the calls kept for signed-in people', () => {
+  const withReserve = (reserve, over = {}) => ({
+    AI_DAILY_CALLS_PER_AGENCY: 10,
+    AI_DEMO_RESERVE: reserve,
+    ...over,
+  });
+  const go = (agencyId, origin, over, opts = {}) =>
+    reserveCall(
+      { agencyId, isSandbox: opts.isSandbox ?? false, origin },
+      { now: NOW, config: cfg(over) },
+    );
+
+  it('limit 10, reserve 4: public gets 6, then a signed-in action gets the other 4', async () => {
+    const a = newAgency();
+    const pub = [];
+    for (let i = 0; i < 8; i += 1) pub.push((await go(a, 'public', withReserve(4))).ok);
+    expect(pub).toEqual([true, true, true, true, true, true, false, false]);
+    const auth = [];
+    for (let i = 0; i < 6; i += 1) auth.push((await go(a, 'auth', withReserve(4))).ok);
+    expect(auth).toEqual([true, true, true, true, false, false]);
+    expect(await callsOf(a)).toBe(10);
+  });
+
+  it('a refused public call says agency_cap, like any exhausted allowance', async () => {
+    const a = newAgency();
+    for (let i = 0; i < 6; i += 1) await go(a, 'public', withReserve(4));
+    expect(await go(a, 'public', withReserve(4))).toEqual({ ok: false, reason: 'agency_cap' });
+  });
+
+  it('30 parallel public callers: exactly limit - reserve get through, however often it is tried', async () => {
+    for (let round = 0; round < 8; round += 1) {
+      const a = newAgency();
+      const results = await Promise.all(
+        Array.from({ length: 30 }, () => go(a, 'public', withReserve(4))),
+      );
+      expect(
+        results.filter((r) => r.ok),
+        `round ${round}`,
+      ).toHaveLength(6);
+      expect(await callsOf(a)).toBe(6);
+    }
+  });
+
+  it('a bot flood of public calls cannot take the reserve: the visitor Re-run still gets in', async () => {
+    for (let round = 0; round < 8; round += 1) {
+      const a = newAgency();
+      await Promise.all(Array.from({ length: 40 }, () => go(a, 'public', withReserve(4))));
+      const rerun = await Promise.all(
+        Array.from({ length: 4 }, () => go(a, 'auth', withReserve(4))),
+      );
+      expect(
+        rerun.filter((r) => r.ok),
+        `round ${round}`,
+      ).toHaveLength(4);
+    }
+  });
+
+  it('public and signed-in callers racing together: never more than the limit, never more than limit - reserve for public', async () => {
+    for (let round = 0; round < 8; round += 1) {
+      const a = newAgency();
+      const tagged = await Promise.all([
+        ...Array.from({ length: 25 }, () =>
+          go(a, 'public', withReserve(4)).then((r) => ['public', r.ok]),
+        ),
+        ...Array.from({ length: 25 }, () =>
+          go(a, 'auth', withReserve(4)).then((r) => ['auth', r.ok]),
+        ),
+      ]);
+      const ok = (who) => tagged.filter(([o, k]) => o === who && k).length;
+      expect(ok('public') + ok('auth'), `round ${round}`).toBe(10);
+      expect(ok('public')).toBeLessThanOrEqual(6);
+      expect(await callsOf(a)).toBe(10);
+    }
+  });
+
+  it('a reserve of 0 means no difference; a reserve at or above the limit means public gets nothing', async () => {
+    const zero = newAgency();
+    const zeroResults = await Promise.all(
+      Array.from({ length: 12 }, () => go(zero, 'public', withReserve(0))),
+    );
+    expect(zeroResults.filter((r) => r.ok)).toHaveLength(10);
+    const all = newAgency();
+    expect((await go(all, 'public', withReserve(10))).ok).toBe(false);
+    expect((await go(all, 'public', withReserve(99))).ok).toBe(false);
+    expect((await go(all, 'auth', withReserve(99))).ok).toBe(true);
+  });
+
+  it('applies to the lower sandbox limit too (4 - 3 = 1 public call)', async () => {
+    const a = newAgency();
+    const over = withReserve(3, { AI_DAILY_CALLS_SANDBOX_AGENCY: 4 });
+    expect((await go(a, 'public', over, { isSandbox: true })).ok).toBe(true);
+    expect((await go(a, 'public', over, { isSandbox: true })).ok).toBe(false);
+    expect((await go(a, 'auth', over, { isSandbox: true })).ok).toBe(true);
+  });
+
+  it('the default origin is signed-in (a call nobody labelled is not throttled by the reserve)', async () => {
+    const a = newAgency();
+    const results = [];
+    for (let i = 0; i < 10; i += 1) results.push((await reserve(a, withReserve(4))).ok);
+    expect(results.every(Boolean)).toBe(true);
+  });
+
+  it('the shipped default reserve is 10', () => {
+    expect(env.AI_DEMO_RESERVE).toBe(10);
+  });
+});

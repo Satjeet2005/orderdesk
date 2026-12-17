@@ -58,7 +58,11 @@ A lead enters from the hosted or embedded enquiry form, or is typed in by hand. 
 
 ## What AI does and does not do
 
-**Today: nothing.** The seeded demo leads carry a rule-based score, shown as "Auto-scored (rules)"; it is not a model's output and is labelled `seed` in the data. The design rules that will apply from Sprint 2 (they are not implemented yet): AI extracts and drafts, **code scores**, **humans send**; no auto-send; untrusted message text is treated as data, never as instructions. **[PLACEHOLDER: evaluation results. No evaluation has been run.]**
+**Triage is built; the evaluation is not.** A new lead is read by a Gemini model (`gemini-3.5-flash-lite`, called through the Interactions API, only from `server/src/services/ai/llmService.js`) that extracts the language, intent, timeline, locations and a summary. **Code, not the model, computes the score**, and a rupee budget is parsed by deterministic code from the message. Every claim the model makes must quote the lead's own words, and a claim whose quote is not in the message is dropped. This proves a claim is *in* the message, not that it is *true*: a lead who writes "urgent" earns the urgency points. The model sees the message as one sanitised data block (no name, phone or email), has no tools, stores nothing (`store: false`), and its output is validated strictly. AI extracts and drafts, code scores, **humans send**; nothing is ever sent automatically.
+
+**Free-tier data use. Read this before connecting real leads.** On Google's free Gemini tier, the input you send may be used by Google to improve its products. Real client leads must therefore never reach the free tier. Until `GEMINI_TIER=paid` is set, AI runs only for the seeded demo agency and sandbox agencies, whose data is fictional; every other agency's leads are marked "AI not enabled".
+
+**[PLACEHOLDER: evaluation results. No evaluation has been run and no live model call has been made.]**
 
 ## Architecture and tenancy
 
@@ -101,7 +105,7 @@ npm run dev               # http://localhost:5173, proxies /api to :4000
 
 ## Testing
 
-Server and client suites run with no network: the database is in memory, no external service is called, and the (future) AI calls will be mocked. The suites include an isolation walker, a state-machine matrix, concurrency tests, privacy tests that scan responses and log output for submitted personal data, and index-plan guards. The current counts and the date they were run are in [docs/engineering-notes.md](docs/engineering-notes.md). **[PLACEHOLDER: CI on GitHub has a workflow but has not been observed running.]**
+Server and client suites run with no network: the database is in memory, no external service is called, and AI calls are mocked (a test fails if anything but `llmService.js` imports the SDK). The suites include an isolation walker, a state-machine matrix, concurrency tests, privacy tests that scan responses and log output for submitted personal data, and index-plan guards. The current counts and the date they were run are in [docs/engineering-notes.md](docs/engineering-notes.md). **[PLACEHOLDER: CI on GitHub has a workflow but has not been observed running.]**
 
 ## Security notes
 
@@ -118,7 +122,7 @@ Server and client suites run with no network: the database is in memory, no exte
 - Search is a substring scan inside one business: fine for thousands of leads per business, not for hundreds of thousands (measured numbers in the engineering notes).
 - "Load more" paging is offset-based and can skip or repeat a lead if the list changes between requests.
 - Rate limits are per process and reset on restart.
-- Free-tier hosting sleeps; the first request after idle can be slow. **[PLACEHOLDER: not measured.]**
+- Free-tier hosting sleeps; the first request after idle can be slow, and because the job worker runs inside the API process, AI jobs also wait until the host wakes. **[PLACEHOLDER: not measured.]**
 - Hindi and Punjabi interface and demo wording has not been reviewed by a native reader.
 - Accessibility was built in (labels, focus handling, live regions, no colour-only status) but **has not been checked with a screen reader or Lighthouse**.
 

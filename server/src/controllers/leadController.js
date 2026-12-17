@@ -1,6 +1,7 @@
 import { asyncHandler } from '../utils/asyncHandler.js';
 import * as leads from '../services/leadService.js';
 import { transitionLead } from '../services/leadPipeline.js';
+import { rerunTriage } from '../services/ai/triageRerun.js';
 
 export const list = asyncHandler(async (req, res) => {
   res.json(await leads.listLeads(req.user, req.params.id, req.query));
@@ -30,6 +31,9 @@ export const addNote = asyncHandler(async (req, res) => {
 });
 export const removeNote = asyncHandler(async (req, res) => {
   res.json({ lead: await leads.deleteNote(req.user, req.params.id, req.params.noteId) });
+});
+export const rerun = asyncHandler(async (req, res) => {
+  res.status(202).json({ lead: await rerunTriage(req.user, req.params.id) });
 });
 export const remove = asyncHandler(async (req, res) => {
   res.json(await leads.deleteLead(req.user, req.params.id));
