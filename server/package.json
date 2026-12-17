@@ -13,7 +13,8 @@
     "lint": "eslint . && prettier --check .",
     "seed": "node --env-file=.env scripts/seed.js",
     "smoke:gemini": "node --env-file-if-exists=.env scripts/smokeGemini.js",
-    "simulate:meta": "node scripts/simulateMetaLead.js"
+    "simulate:meta": "node scripts/simulateMetaLead.js",
+    "eval": "node --env-file-if-exists=.env scripts/eval.js"
   },
   "dependencies": {
     "@google/genai": "3.9.0",
