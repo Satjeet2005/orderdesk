@@ -19,7 +19,7 @@ when you choose to.
 
 ## 2. API on Render (Railway is the same idea)
 
-- Root directory: `server`. Build command: `npm ci`. Start command: `npm start`. Node 20.
+- Root directory: `server`. Build command: `npm ci`. Start command: `npm start`. Node 22.
 - Health check path: `/health` (the API serves it at the root, not under `/api`).
 - Set the environment variables listed below. Never commit them.
 - Free-tier services sleep; the first request after idle can take 30 to 60 seconds. The README says so.

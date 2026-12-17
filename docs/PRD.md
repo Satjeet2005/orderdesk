@@ -121,7 +121,7 @@ Kept from the existing build (versions as installed; do not downgrade):
 
 | Layer | Choice |
 |---|---|
-| Server | Node 20 (CI and deploy), Express 4, **JavaScript ESM**, Mongoose 8, Zod 4, pino, helmet, cors, cookie-parser, express-rate-limit, bcryptjs, jsonwebtoken |
+| Server | Node 22 (CI and deploy), Express 4, **JavaScript ESM**, Mongoose 9, Zod 4, pino, helmet, cors, cookie-parser, express-rate-limit, bcryptjs, jsonwebtoken |
 | Client | React 18, Vite, **TypeScript strict**, Tailwind 3, React Router 6, TanStack Query 5, axios, React Hook Form + Zod + @hookform/resolvers |
 | Tests | Vitest, Supertest, mongodb-memory-server (server); Vitest + React Testing Library + user-event + jsdom (client) |
 | Deploy | MongoDB Atlas (DB), Render or Railway (API), Vercel (client, with `/api/*` rewrite to the API) |
@@ -735,7 +735,7 @@ Matches this PRD; no out-of-scope additions; validation, tenancy scoping and aut
 11. Tests use one shared mongodb-memory-server via Vitest `globalSetup`; limiters disabled in tests except dedicated limiter tests.
 12. Seed is deterministic (seeded PRNG, no `Math.random`), refuses production without `--allow-production`, `--reset` requires `--yes` and clears only seeded collections.
 13. Client: access token in memory only; single-flight refresh shared by all requests; auth endpoints never intercepted; session restore is StrictMode-safe; safe return-to redirects (rejects `//`, backslashes, control characters, absolute URLs, login loops); `useSingleFlight` for submit guards.
-14. Node 20 in CI and deploy (`.nvmrc`); client `engines` `>=20.19` because of Vite.
+14. Node 22 in CI and deploy (Sprint 2: `@google/genai` 3.x needs Node 22); server and client `engines` `>=22`.
 
 ### New decisions in v2
 - **N1** Product renamed to Jawab; multi-tenant (agency → businesses) replaces single-restaurant.
@@ -806,7 +806,7 @@ Source of truth: docs/PRD.md (v2). The OrderDesk PRD in docs/archive/ is history
 6. End of sprint: run each acceptance criterion and report pass/fail with evidence. Never claim unobserved results or invent numbers; say what you could not verify.
 
 ## Conventions
-- Server: Node 20, Express 4, JavaScript ESM, Mongoose 8, Zod 4, pino. Client: React 18, Vite, strict TypeScript, Tailwind 3, React Query 5, React Router 6, React Hook Form + Zod.
+- Server: Node 22, Express 4, JavaScript ESM, Mongoose 9, Zod 4, pino. Client: React 18, Vite, strict TypeScript, Tailwind 3, React Query 5, React Router 6, React Hook Form + Zod.
 - Layering: routes → controllers (thin) → services (business logic, always given the user/scope) → models.
 - Tenancy: every tenant query goes through services/tenancy.js. Cross-tenant access returns 404. Every new route gets an entry in the isolation test suite.
 - Money is integer paise; format only in the UI.

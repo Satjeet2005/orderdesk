@@ -28,7 +28,7 @@ Source of truth: docs/PRD.md (v2). The OrderDesk PRD in docs/archive/ is history
 6. End of sprint: run each acceptance criterion and report pass/fail with evidence. Never claim unobserved results or invent numbers; say what you could not verify.
 
 ## Conventions
-- Server: Node 20, Express 4, JavaScript ESM, Mongoose 8, Zod 4, pino. Client: React 18, Vite, strict TypeScript, Tailwind 3, React Query 5, React Router 6, React Hook Form + Zod.
+- Server: Node 22, Express 4, JavaScript ESM, Mongoose 9, Zod 4, pino. Client: React 18, Vite, strict TypeScript, Tailwind 3, React Query 5, React Router 6, React Hook Form + Zod.
 - Layering: routes → controllers (thin) → services (business logic, always given the user/scope) → models.
 - Tenancy: every tenant query goes through services/tenancy.js. Cross-tenant access returns 404. Every new route gets an entry in the isolation test suite.
 - Money is integer paise; format only in the UI.

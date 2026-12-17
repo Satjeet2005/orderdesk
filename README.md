@@ -62,7 +62,7 @@ A lead enters from the hosted or embedded enquiry form, or is typed in by hand. 
 
 ## Architecture and tenancy
 
-- **Server:** Node 20.19+, Express 4, Mongoose 9, Zod 4, pino. Layers: routes → thin controllers → services (business logic, always given the signed-in user) → models.
+- **Server:** Node 22, Express 4, Mongoose 9, Zod 4, pino. Layers: routes → thin controllers → services (business logic, always given the signed-in user) → models.
 - **Client:** React 18, Vite, strict TypeScript, Tailwind 3, React Query 5, React Router 6, React Hook Form + Zod. The hosted form is a separate lazy chunk that uses plain `fetch`.
 - **Tenancy:** every tenant query goes through one module (`server/src/services/tenancy.js`) that builds the scope from the user and resolves the business; role, agency and business come from the database on every request, not from the token. Cross-tenant access answers **404**, not 403, so existence is not revealed.
 - **An isolation test suite** has an entry for every route (a walker fails if a route has none) and exercises cross-tenant, cross-role and wrong-business access.
@@ -71,7 +71,7 @@ A lead enters from the hosted or embedded enquiry form, or is typed in by hand. 
 
 ## Local setup
 
-Requirements: Node 20 or later, a MongoDB database (Atlas or local).
+Requirements: Node 22 or later, a MongoDB database (Atlas or local).
 
 ```
 # API
