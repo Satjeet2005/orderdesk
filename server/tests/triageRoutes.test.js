@@ -78,6 +78,14 @@ describe('POST /leads/:id/triage (Re-run)', () => {
     expect((await post(lead, other.token)).status).toBe(404);
   });
 
+  it('re-run queues the job as due at the injected clock, not the wall clock', async () => {
+    const { lead, owner } = await world();
+    const at = new Date('2031-05-06T07:08:09.000Z');
+    await Lead.updateOne({ _id: lead._id }, { $set: { 'ai.status': 'done' } });
+    await rerunTriage(owner.user, String(lead._id), { config: aiConfig(), now: at });
+    expect((await Job.findOne().lean()).runAt).toEqual(at);
+  });
+
   it('with no key the service says AI_NOT_CONFIGURED (503) and queues nothing', async () => {
     const { lead, owner } = await world();
     await expect(
@@ -104,6 +112,21 @@ describe('intake with a configured server', () => {
     const jobs = await Job.find().lean();
     expect(jobs).toHaveLength(1);
     expect(jobs[0].payload).toMatchObject({ leadId: String(lead._id), origin: 'public' });
+  });
+
+  it('intake queues the job as due at the clock it was given, not the wall clock', async () => {
+    const { agency, business } = await aiFixture();
+    const at = new Date('2031-05-06T07:08:09.000Z');
+    await createLead({
+      scope: { agencyId: agency._id, businessId: business._id },
+      source: 'web_form',
+      externalId: 'r-clock',
+      contact: { name: 'Asha Rao', phone: '98765 43215' },
+      message: 'Need a 2 BHK in Sector 70, budget 60 lakh',
+      consent: { given: true, textVersion: 1 },
+      now: at,
+    });
+    expect((await Job.findOne().lean()).runAt).toEqual(at);
   });
 
   it('an ordinary agency lead is skipped (ai_not_enabled) and has no job', async () => {

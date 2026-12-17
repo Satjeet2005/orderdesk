@@ -52,6 +52,12 @@ describe('sweepPendingLeads', () => {
     expect(JSON.stringify(jobs[0])).not.toMatch(/Test Person|9876543210/);
   });
 
+  it('queues the job as due at the sweep clock, not the wall clock', async () => {
+    await lead({ ageMin: 10 });
+    await sweep();
+    expect((await Job.findOne().lean()).runAt).toEqual(NOW);
+  });
+
   it('ignores leads whose triage is done, failed or skipped', async () => {
     for (const aiStatus of ['done', 'failed', 'skipped']) await lead({ ageMin: 30, aiStatus });
     expect(await sweep()).toEqual({ found: 0, enqueued: 0, skipped: 0 });

@@ -30,6 +30,13 @@ describe('scheduleTriage (right after a lead is saved)', () => {
     expect(all.every((j) => j.type === 'triage_lead')).toBe(true);
   });
 
+  it('queues the job as due at the injected clock, not the wall clock', async () => {
+    const { lead } = await aiFixture();
+    const at = new Date('2031-05-06T07:08:09.000Z');
+    await scheduleTriage(lead, { config: aiConfig(), now: at });
+    expect((await jobs())[0].runAt).toEqual(at);
+  });
+
   it('a simulated Meta ad lead is public (it is not a signed-in person), like a web form', async () => {
     const { lead } = await aiFixture({ lead: { source: 'meta_ads_sim', consent: undefined } });
     await scheduleTriage(lead, { config: aiConfig() });

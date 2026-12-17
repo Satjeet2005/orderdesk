@@ -29,6 +29,6 @@ export async function rerunTriage(user, id, { config = env, now = new Date() } =
     { ...leadScope(user, lead._id), 'ai.status': { $in: ['done', 'failed', 'skipped'] } },
     { $set: { 'ai.status': 'pending', 'ai.at': now }, $unset: { 'ai.error': '' } },
   );
-  await enqueueTriage({ leadId: lead._id, agencyId: lead.agencyId, origin: 'auth' });
+  await enqueueTriage({ leadId: lead._id, agencyId: lead.agencyId, origin: 'auth', runAt: now });
   return getLead(user, id);
 }

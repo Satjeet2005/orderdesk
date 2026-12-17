@@ -10,18 +10,19 @@ import { markAi } from './triageService.js';
  * Never throws and never delays saving: a failure here leaves the lead pending and the sweeper
  * picks it up. Logs a code, never lead data.
  */
-export async function scheduleTriage(lead, { config = env } = {}) {
+export async function scheduleTriage(lead, { config = env, now = new Date() } = {}) {
   try {
     const agency = await Agency.findById(lead.agencyId).select('isSandbox isDemo').lean();
     const gate = aiAvailability(agency, config);
     if (!gate.ok) {
-      await markAi(lead, 'skipped', gate.code);
+      await markAi(lead, 'skipped', gate.code, now);
       return { scheduled: false, code: gate.code };
     }
     await enqueueTriage({
       leadId: lead._id,
       agencyId: lead.agencyId,
       origin: originFor(lead.source),
+      runAt: now,
     });
     return { scheduled: true };
   } catch (err) {

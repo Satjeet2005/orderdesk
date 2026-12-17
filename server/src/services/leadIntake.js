@@ -166,7 +166,7 @@ export async function createLead({ scope, now = new Date(), ...input }) {
     emitLeadCreated(lead); // after the write succeeded; never throws
     // Never part of saving the lead: if scheduling fails, the sweeper finds the pending lead later.
     if (lead.ai?.status === 'pending') {
-      const { code } = await scheduleTriage(lead);
+      const { code } = await scheduleTriage(lead, { now });
       // The stored lead says skipped; the document we hand back must say the same.
       if (code === 'not_configured' || code === 'ai_not_enabled') {
         lead.set({ 'ai.status': 'skipped', 'ai.error': code });
