@@ -7,6 +7,7 @@ import {
   leaksSecret,
   foldForEvidence,
   quoteInMessage,
+  budgetQuoteSupports,
   unsupportedEvidence,
   guardReplyText,
   amountsIn,
@@ -343,5 +344,37 @@ describe('script check', () => {
     const s = scriptShares('abcd लाख');
     expect(s.letters).toBe(6); // a-b-c-d plus ल and ख; the vowel sign is a mark, not a letter
     expect(s.latin + s.devanagari).toBeCloseTo(1);
+  });
+});
+
+describe('budgetQuoteSupports: the quote is in the message and carries the amount', () => {
+  const msg = '2BHK chahiye Sector 70 ke paas, budget 60 lakh tak, jaldi';
+  const max60 = { minPaise: null, maxPaise: 6_000_000_00 };
+  it('accepts a quote that is in the message and parses to the stored budget', () => {
+    expect(budgetQuoteSupports('60 lakh tak', msg, max60)).toBe(true);
+    expect(
+      budgetQuoteSupports('2BHK chahiye Sector 70 ke paas, budget 60 lakh tak', msg, max60),
+    ).toBe(true);
+    expect(budgetQuoteSupports('BUDGET   60 LAKH   tak', msg, max60)).toBe(true);
+  });
+  it('rejects a quote that is not in the message, however good the amount', () => {
+    expect(budgetQuoteSupports('budget 60 lakh tak, no more', msg, max60)).toBe(false);
+  });
+  it('rejects a real quote that does not contain the amount, or a different one', () => {
+    expect(budgetQuoteSupports('jaldi', msg, max60)).toBe(false);
+    expect(budgetQuoteSupports('Sector 70 ke paas', msg, max60)).toBe(false);
+    expect(
+      budgetQuoteSupports('60 lakh tak', msg, { minPaise: null, maxPaise: 7_000_000_00 }),
+    ).toBe(false);
+    expect(
+      budgetQuoteSupports('60 lakh tak', msg, { minPaise: 6_000_000_00, maxPaise: 6_000_000_00 }),
+    ).toBe(false);
+  });
+  it('works for Devanagari and Gurmukhi originals', () => {
+    const hi = 'मुझे 2 बीएचके चाहिए, बजट 60 लाख तक';
+    const pa = 'ਮੈਨੂੰ 2 ਬੀਐਚਕੇ ਚਾਹੀਦਾ ਹੈ, ਬਜਟ 60 ਲੱਖ ਤੱਕ';
+    expect(budgetQuoteSupports('60 लाख तक', hi, max60)).toBe(true);
+    expect(budgetQuoteSupports('60 ਲੱਖ ਤੱਕ', pa, max60)).toBe(true);
+    expect(budgetQuoteSupports('2 बीएचके', hi, max60)).toBe(false);
   });
 });

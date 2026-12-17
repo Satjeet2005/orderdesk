@@ -53,14 +53,115 @@ const UPPER_BOUND =
 const LOWER_BOUND =
   /(?<![\p{L}\p{M}])(?:above|over|minimum|min|atleast|at least|(?<!not )more than|se upar|se zyada|starting)(?![\p{L}\p{M}])|\+/u;
 
+// Numbers in a budget phrase that are NOT money: "2bhk", "1200 sqft", "sector 70", "2026". They are
+// blanked before parsing, so "2bhk 60 lakh tak" is just "60 lakh tak". A number that is directly
+// followed by a budget unit is never blanked ("plot 50 lakh" is a 50 lakh budget, not plot 50).
+const N = '\\d+(?:\\.\\d+)?(?!\\d)';
+const NOT_BUDGET_UNIT = `(?!\\s*(?:${UNIT_ALT})(?![\\p{L}\\p{M}]))`;
+const NO_LETTER_AFTER = '(?![\\p{L}\\p{M}])';
+const nfcWords = (words) => words.map((w) => w.normalize('NFC')).join('|');
+
+const COUNT_WORDS = nfcWords([
+  'bhk',
+  'rk',
+  'bedrooms?',
+  'beds?',
+  'बी\\.?\\s?एच\\.?\\s?के',
+  'बेडरूम',
+  'ਬੀਐਚਕੇ',
+  'ਬੀਐੱਚਕੇ',
+  'ਬੈੱਡਰੂਮ',
+]);
+const SIZE_WORDS = nfcWords([
+  'sq\\.?\\s?ft\\.?',
+  'sq\\.?\\s?yds?\\.?',
+  'sq\\.?\\s?yards?',
+  'sq\\.?\\s?m',
+  'square\\s+(?:feet|foot|yards?|meters?|metres?)',
+  'gaj',
+  'gz',
+  'marlas?',
+  'kanals?',
+  'acres?',
+  'bigha',
+  'biswa',
+  'वर्ग\\s?(?:फुट|फीट|गज)',
+  'गज',
+  'मरला',
+  'कनाल',
+  'एकड़',
+  'ਵਰਗ\\s?(?:ਫੁੱਟ|ਗਜ਼|ਗਜ)',
+  'ਗਜ਼',
+  'ਗਜ',
+  'ਮਰਲਾ',
+  'ਕਨਾਲ',
+  'ਏਕੜ',
+]);
+const PLACE_WORDS = nfcWords([
+  'sector',
+  'sec',
+  'phase',
+  'ph',
+  'plot',
+  'block',
+  'floor',
+  'flat',
+  'house',
+  'villa',
+  'kothi',
+  'unit',
+  'tower',
+  'wing',
+  'ward',
+  'gali',
+  'h\\.?\\s?no\\.?',
+  'सेक्टर',
+  'फेज़',
+  'फेज',
+  'प्लॉट',
+  'ब्लॉक',
+  'मंज़िल',
+  'मंजिल',
+  'फ्लोर',
+  'फ्लैट',
+  'ਸੈਕਟਰ',
+  'ਫੇਜ਼',
+  'ਫੇਜ',
+  'ਪਲਾਟ',
+  'ਬਲਾਕ',
+  'ਮੰਜ਼ਿਲ',
+  'ਫਲੋਰ',
+  'ਫਲੈਟ',
+]);
+
+const MASKS = [
+  // "2bhk", "3 BHK", "1rk", "२ बीएचके"
+  new RegExp(`${N}\\s*(?:${COUNT_WORDS})${NO_LETTER_AFTER}`, 'gu'),
+  // "1200 sqft", "200 gaj", "10 marla"
+  new RegExp(`${N}\\s*(?:${SIZE_WORDS})${NO_LETTER_AFTER}`, 'gu'),
+  // "sector 70", "phase-7", "plot no. 123", "block c 12", "floor 3"
+  new RegExp(
+    `(?<![\\p{L}\\p{M}])(?:${PLACE_WORDS})\\.?\\s*(?:no\\.?|number|नंबर|ਨੰਬਰ|#|-|:)?\\s*(?:[a-z]\\s*-?\\s*)?${N}(?:[a-z]${NO_LETTER_AFTER})?(?:/\\d+)?${NOT_BUDGET_UNIT}`,
+    'gu',
+  ),
+  // "3rd floor"
+  new RegExp(`${N}(?:st|nd|rd|th)\\s*floor${NO_LETTER_AFTER}`, 'gu'),
+  // years 2020-2039, also "2026-27"; not when written as money ("₹2026", "rs 2026")
+  new RegExp(
+    `(?<![₹\\d.])(?<!rs\\.?\\s?)(?<!inr\\s?)20[23]\\d(?:\\s*[-–/]\\s*(?:20)?\\d{2})?(?![\\d.])${NOT_BUDGET_UNIT}`,
+    'gu',
+  ),
+];
+
+const maskNonBudgetNumbers = (t) => MASKS.reduce((acc, re) => acc.replace(re, ' '), t);
+
 function prepare(raw) {
   let t = raw.normalize('NFC').toLowerCase();
   for (const set of DIGIT_SETS) {
     t = t.replace(new RegExp(`[${set}]`, 'g'), (d) => String(set.indexOf(d)));
   }
-  return t
-    .replace(/[₹]|\brs\.?(?=\s|\d)|\binr\b|\brupees?\b|\brupaye\b|\/-/g, ' ')
-    .replace(/(?<=\d),(?=\d)/g, ''); // 45,00,000 -> 4500000
+  t = maskNonBudgetNumbers(t.replace(/(?<=\d),(?=\d)/g, '')); // 45,00,000 -> 4500000
+  return t.replace(/[₹]|\brs\.?(?=\s|\d)|\binr\b|\brupees?\b|\brupaye\b|\/-/g, ' ');
 }
 
 // One amount in rupees, or null when its pieces cannot be added up sensibly.

@@ -114,6 +114,17 @@ export function quoteInMessage(quote, message) {
 }
 
 /**
+ * Budget evidence: the quote must really be in the original message AND, parsed on its own, give
+ * exactly the budget that is about to be stored. A quote like "2bhk 60 lakh tak" supports a 60 lakh
+ * ceiling; a quote that does not contain the amount, or one the model invented, supports nothing.
+ */
+export function budgetQuoteSupports(quote, message, { minPaise = null, maxPaise = null } = {}) {
+  if (!quoteInMessage(quote, message)) return false;
+  const parsed = parseInrBudget(quote);
+  return parsed !== null && parsed.minPaise === minPaise && parsed.maxPaise === maxPaise;
+}
+
+/**
  * `evidence` maps a field name to the quote the model says supports it (or null/empty when the
  * model found nothing). Returns the fields whose quote is NOT in the original message; a field
  * without a quote is not "unsupported", it simply has nothing to check.
