@@ -70,7 +70,7 @@ describe('GET /businesses/:id/leads: scope and shape', () => {
       status: 'new',
       version: 0,
       campaign: 'spring',
-      ai: { status: 'done', urgency: 'hot', score: 90, summary: 'Wants a flat', model: 'seed' },
+      ai: { status: 'done', urgency: 'hot', score: 90, facts: null, model: 'seed' },
     });
     expect(Object.keys(row)).not.toContain('notes');
     expect(Object.keys(row)).not.toContain('message');

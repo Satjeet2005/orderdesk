@@ -34,9 +34,13 @@ server), the client suites `LiveUpdates`, `LeadDetailAi` and `LeadDetailReply`.
 Manual check needed: QA step 10.1 locally, then 10.3 on a deployment.
 
 One difference between the PRD wording and the interface: the PRD's step 3 describes the inbox row
-as "₹60 L max · Sector 70 · Flat · 2 BHK · Immediate". The row shows a message preview, the score
-chip (for example **Hot 100 · AI-scored**) and the awaiting-reply time. The extracted values appear
-in the lead's analysis card (**What the AI found**). The script describes what is built.
+as "₹60 L max · Sector 70 · Flat · 2 BHK · Immediate". Once the analysis is done the row shows a
+message preview, one line of extracted facts (budget, first place, requirement, for example
+**₹60L max · Sector 70 · 3BHK flat**; no timeline or intent on the row), the score chip (for example
+**Hot 100 · AI-scored**) and the awaiting-reply time. The quotes behind the values and the summary
+appear only in the lead's analysis card (**What the AI found**); the list response carries neither.
+Seed leads show the same facts line with the label **Auto-scored (rules)**. The script describes what
+is built.
 
 ### b. Hinglish "budget 60 lakh tak" + "jaldi"
 
@@ -152,8 +156,8 @@ Manual check needed: QA step 1.3 (record the seconds) and 2.2 to 2.5.
 ## Differences from the PRD and known weaknesses
 
 - Timeline label `immediate` is now the bucket `within_2_weeks` (see b).
-- Inbox row versus PRD step 3 (see a).
-- **Timeline reader weakness**, found by checking the evaluation cases against the parser with no model: "Abhi sirf dekh raha hu, koi jaldi nahi" and its Hindi equivalent are read as "within 2 weeks". Two more cases (`t02`, `t05`) show the parser finding nothing where a human sees a bucket; the model's label is then used if it quotes the message. These are expected to show as misses in the first evaluation.
+- Inbox row versus PRD step 3 (see a): the row has budget, place and requirement but not timeline or intent.
+- **Timeline reader**: "Abhi sirf dekh raha hu, koi jaldi nahi" and its Hindi and Punjabi equivalents used to be read as "within 2 weeks". That was fixed before the first live run (see `docs/eval-results.md`). Two cases (`t02`, `t05`) still show the parser finding nothing where a human sees a bucket; the model's label is then used if it quotes the message. These are expected to show as misses in the first evaluation.
 - Re-run and reply drafts spend the same daily AI budget as the public demo's triage.
 - Meta Lead Ads is a simulation by design.
 - Hindi and Punjabi wording in the interface has not been read by a native speaker.

@@ -45,7 +45,7 @@ products). Type invented names and messages. A real phone number is fine in the 
 | 1.1 | In A, go to **Settings, Form settings**, press **Open the hosted form**. Keep the inbox open in B | Hosted form opens. B shows the inbox with the connection line reading **Live** | |
 | 1.2 | In the hosted form (use a **different tab or device from B**), fill an invented name, phone `98765 43210` style number, and the message `2BHK chahiye Sector 70 ke paas, budget 60 lakh tak, jaldi chahiye`, tick consent, submit | The form says it was received | |
 | 1.3 | Watch B without touching it | The new lead appears at the top of the inbox with a **New** marker, without a refresh. **Record the delay**: screen-record both devices and count, or note the clock when you press Submit and when the row shows. Write the number of seconds in Observed. | |
-| 1.4 | Stay in B. Wait for the analysis | The same row changes to **Updated** and shows a score chip such as **Hot 100 · AI-scored** | |
+| 1.4 | Stay in B. Wait for the analysis | The same row changes to **Updated**, shows one line of facts such as **₹60L max · Sector 70 · 2BHK** (only the values that were found), and a score chip such as **Hot 100 · AI-scored** | |
 | 1.5 | In B, press **Add lead**, add a lead by hand | A sees it appear live too (both directions work) | |
 | 1.6 | Open the **Board** and **Today** in B while A submits another lead | The lists refresh quietly. There is no row marker there (highlighting is inbox only; this is a documented limit) | |
 

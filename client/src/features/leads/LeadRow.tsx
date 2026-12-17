@@ -4,6 +4,7 @@ import { BUSINESS_PARAM } from '../app/useSelectedBusiness';
 import { useLiveMark } from '../realtime/useRealtime';
 import { ScoreChip, StatusBadge, Tag } from './LeadBadges';
 import { sourceText } from './labels';
+import { factsLine } from './leadFacts';
 import type { LeadSummary } from './types';
 
 interface LeadRowProps {
@@ -30,6 +31,7 @@ export function LeadRow({ lead, assigneeName, carryBusiness, now }: LeadRowProps
   const to = `/app/leads/${lead.id}${carryBusiness ? `?${BUSINESS_PARAM}=${lead.businessId}` : ''}`;
   const awaiting = !lead.firstResponseAt && lead.status === 'new';
   const live = useLiveMark(lead.id);
+  const facts = factsLine(lead.ai.facts);
   return (
     <li
       className={`rounded-lg border border-gray-200 bg-white ${live ? 'live-flash' : ''}`}
@@ -57,6 +59,13 @@ export function LeadRow({ lead, assigneeName, carryBusiness, now }: LeadRowProps
         <p className="mt-1 line-clamp-1 text-sm text-gray-700">
           {lead.messagePreview || 'No message'}
         </p>
+        {facts && (
+          // Wraps rather than truncates, so an amount is never cut mid-number.
+          <p className="mt-1 break-words text-sm font-medium text-gray-900" data-facts>
+            <span aria-hidden="true">{facts.short}</span>
+            <span className="sr-only">{facts.spoken}</span>
+          </p>
+        )}
         <p className="mt-1 text-xs text-gray-700">
           {sourceText(lead)} · {formatAge(lead.createdAt, now)} ·{' '}
           <span className={awaiting ? 'font-semibold text-red-800' : ''}>

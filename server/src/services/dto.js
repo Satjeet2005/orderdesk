@@ -54,13 +54,35 @@ const PREVIEW_CHARS = 160;
 
 // Seeded demo leads carry ai.model === 'seed'; the UI uses it so seeded data is never presented
 // as model output. Live leads simply have no analysis yet.
-const toAiSummaryDto = (ai) => ({
+const toAiBaseDto = (ai) => ({
   status: ai?.status ?? 'pending',
   urgency: ai?.urgency ?? null,
   score: ai?.score ?? null,
-  summary: ai?.summary ?? null,
   model: ai?.model ?? null,
 });
+
+const paiseOrNull = (v) => (Number.isSafeInteger(v) && v > 0 ? v : null);
+const FACT_TEXT_CHARS = 60;
+const factText = (v) =>
+  typeof v === 'string' && v.trim() ? v.trim().slice(0, FACT_TEXT_CHARS) : null;
+
+// The few extracted values the inbox row shows on one line: budget, the first place, the
+// requirement ("3 BHK Flat"). Values only: no evidence quotes, no summary, no other field of
+// ai.extracted. Null when nothing usable was extracted (or the analysis is not done).
+export const toLeadFactsDto = (ai) => {
+  if (ai?.status !== 'done' || !ai.extracted || typeof ai.extracted !== 'object') return null;
+  const x = ai.extracted;
+  const facts = {
+    budgetMinPaise: paiseOrNull(x.budgetMinPaise),
+    budgetMaxPaise: paiseOrNull(x.budgetMaxPaise),
+    location: factText(Array.isArray(x.locations) ? x.locations.find((l) => factText(l)) : null),
+    requirement: factText(x.requirement),
+  };
+  return Object.values(facts).some((v) => v !== null) ? facts : null;
+};
+
+// List rows carry no summary text: the summary is for the lead detail.
+const toAiListDto = (ai) => ({ ...toAiBaseDto(ai), facts: toLeadFactsDto(ai) });
 
 const toContactDto = (c) => ({
   name: c.name,
@@ -81,7 +103,7 @@ export const toLeadSummaryDto = (lead) => ({
   contact: toContactDto(lead.contact),
   messagePreview: (lead.message ?? '').slice(0, PREVIEW_CHARS),
   language: lead.language ?? null,
-  ai: toAiSummaryDto(lead.ai),
+  ai: toAiListDto(lead.ai),
   isSpam: lead.isSpam,
   spamReason: lead.spamReason ?? null,
   duplicateOf: idOrNull(lead.duplicateOf),
@@ -111,7 +133,8 @@ export const toLeadDto = (lead, { user, people = {}, now = new Date() }) => ({
       }
     : null,
   ai: {
-    ...toAiSummaryDto(lead.ai),
+    ...toAiBaseDto(lead.ai),
+    summary: lead.ai?.summary ?? null,
     extracted: lead.ai?.extracted ?? null,
     evidence: lead.ai?.evidence ?? null,
     timelineSource: lead.ai?.timelineSource ?? null,

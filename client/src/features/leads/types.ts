@@ -33,13 +33,24 @@ export interface LeadContact {
   isDemo: boolean;
 }
 
-export interface LeadAiSummary {
+export interface LeadAiBase {
   status: string;
   urgency: 'hot' | 'warm' | 'cold' | null;
   score: number | null;
-  summary: string | null;
   /** 'seed' for demo data: scored by rules, never by a model. */
   model: string | null;
+}
+
+/** The few extracted values an inbox row shows. No quotes, no summary. */
+export interface LeadFacts {
+  budgetMinPaise: number | null;
+  budgetMaxPaise: number | null;
+  location: string | null;
+  requirement: string | null;
+}
+
+export interface LeadAiSummary extends LeadAiBase {
+  facts: LeadFacts | null;
 }
 
 export interface LeadSummary {
@@ -87,7 +98,8 @@ export interface LeadDetail extends Omit<LeadSummary, 'ai'> {
   } | null;
   formAnswers: { budget?: string; timeline?: string } | null;
   consent: { given: boolean; at: string | null; textVersion: number } | null;
-  ai: LeadAiSummary & {
+  ai: LeadAiBase & {
+    summary: string | null;
     extracted: Record<string, unknown> | null;
     /** The visitor's own words behind each kept value ('' when none). Null for older leads and seed data. */
     evidence: Record<string, string> | null;

@@ -21,7 +21,7 @@ real deployment with a stopwatch and write the real time in `docs/manual-qa-spri
 | 0:00 | "This is any website. One line of code puts the enquiry form on it." Show the snippet in **Settings, Form settings** (**Copy snippet**), then the test page with the form on it. | The form, with the demo notice |
 | 0:15 | "A customer fills it on their phone, in the language they actually write in." On the phone, submit the Hinglish message. | The phone says the enquiry was received |
 | 0:25 | "On the owner's laptop, nothing is refreshed." Look at the inbox. | A new row at the top with a **New** marker within a couple of seconds. It first shows no score |
-| 0:35 | "A few seconds later the AI has read it." Watch the same row. | The marker changes to **Updated** and a chip appears: **Hot 100 · AI-scored** |
+| 0:35 | "A few seconds later the AI has read it." Watch the same row. | The marker changes to **Updated**. A line of facts appears (for example **₹60L max · Sector 70 · 2BHK**) and a chip: **Hot 100 · AI-scored** |
 | 0:42 | "Open it." Click the row. Point at **Lead score and analysis**. | **What the AI found**: *Wants to buy · Within 2 weeks · Up to ₹60 lakh · Sector 70*, each with the customer's own words quoted. **Why this score (rules)**: the points that add up to the score |
 | 0:55 | "The AI only reads. The score is plain rules you can check, and a budget it cannot quote is thrown away." | |
 | 1:00 | "Now the reply." Press **Draft a reply**. | **Drafting…**, then **Draft ready.** A short Hinglish message that uses only Northstar's facts and suggests a visit |

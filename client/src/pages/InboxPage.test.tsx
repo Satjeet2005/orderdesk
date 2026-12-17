@@ -81,6 +81,40 @@ describe('inbox: rows', () => {
     expect(document.body.textContent).not.toMatch(/gemini|\bAI\b/i);
   });
 
+  it('shows one line of extracted facts, readable aloud, and none when nothing was extracted', async () => {
+    setup('business_owner', () => ({
+      data: [
+        makeLead({
+          id: 'with',
+          ai: {
+            status: 'done',
+            urgency: 'hot',
+            score: 80,
+            model: 'seed',
+            facts: {
+              budgetMinPaise: null,
+              budgetMaxPaise: 6_000_000_00,
+              location: 'Sector 70',
+              requirement: '3 BHK flat',
+            },
+          },
+        }),
+        makeLead({ id: 'without' }),
+      ],
+      total: 2,
+    }));
+    const rows = (await screen.findByRole('list', { name: 'Leads' })).querySelectorAll('li');
+    expect(rows[0]!.querySelector('[data-facts]')).toHaveTextContent(
+      '₹60L max · Sector 70 · 3BHK flat',
+    );
+    // the screen reader gets words, not "₹60L"
+    expect(rows[0]!).toHaveTextContent('Budget up to ₹60 lakh, Sector 70, 3 BHK flat');
+    expect(rows[1]!.querySelector('[data-facts]')).toBeNull();
+    // seed data: no claim of a model anywhere
+    expect(document.body.textContent).not.toMatch(/gemini|\bAI\b/i);
+    expect(rows[0]!).toHaveTextContent('Auto-scored (rules)');
+  });
+
   it('a link opens the lead; admins carry ?b= so the lead opens in the right business', async () => {
     const lead = makeLead();
     setup('agency_admin', () => ({ data: [lead], total: 1 }), '/app/inbox?b=b1', {

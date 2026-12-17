@@ -78,10 +78,10 @@ describe('ai.evidence and ai.timelineSource', () => {
     expect(wire).not.toContain('evidence');
     expect(wire).not.toContain('timelineSource');
     expect(Object.keys(list.body.data[0].ai).sort()).toEqual([
+      'facts',
       'model',
       'score',
       'status',
-      'summary',
       'urgency',
     ]);
 
