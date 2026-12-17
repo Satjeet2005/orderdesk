@@ -78,6 +78,7 @@ export async function sweepPendingLeads({
       leadId: lead._id,
       agencyId: lead.agencyId,
       origin: originFor(lead.source),
+      runAt: now,
     });
     if (created) result.enqueued += 1;
   }
