@@ -10,6 +10,7 @@
     "dev": "node --watch --env-file=.env src/server.js",
     "start": "node src/server.js",
     "test": "vitest run",
+    "test:clock": "vitest run --config vitest.clock.config.js",
     "lint": "eslint . && prettier --check .",
     "seed": "node --env-file=.env scripts/seed.js",
     "smoke:gemini": "node --env-file-if-exists=.env scripts/smokeGemini.js",
