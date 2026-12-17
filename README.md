@@ -114,11 +114,12 @@ npm run dev               # http://localhost:5173, proxies /api to :4000
 | `server` | `META_SIM_SECRET=... node scripts/simulateMetaLead.js --url ... --business <id>` | Post one signed simulated Meta lead to a running API |
 | `server` | `node scripts/explainQueries.js --leads 50000` | Measure query plans on a throwaway in-memory database (not a seed) |
 | `client` | `npm run dev` / `build` / `preview` | Dev server / production build / serve the build |
-| `client` | `npm test`, `lint`, `typecheck` | Vitest + Testing Library, ESLint + Prettier, `tsc --noEmit` |
+| `client` | `npm test`, `lint`, `typecheck`, `build` | Vitest + Testing Library, ESLint + Prettier, `tsc --noEmit` on three programs (browser code, tests, build config), Vite |
+| repo root | `bash scripts/verify-clean.sh` | Clones the committed HEAD into a temporary directory and runs install, lint, test, typecheck and build for both projects, exiting non-zero if any step fails. Use it before a push: a run in the working tree can pass on things a fresh checkout lacks |
 
 ## Testing
 
-Server and client suites run with no network: the database is in memory, no external service is called, and AI calls are mocked (a test fails if anything but `llmService.js` imports the SDK). The suites include an end-to-end journey (public form, job, mocked triage, live event, draft, opened, marked sent, other tenants get 404), an isolation walker, a state-machine matrix, concurrency tests, privacy tests that scan responses and log output for submitted personal data, and index-plan guards. The current counts and the date they were run are in [docs/engineering-notes.md](docs/engineering-notes.md). **[PLACEHOLDER: CI on GitHub has a workflow but has not been observed running.]**
+Server and client suites run with no network: the database is in memory, no external service is called, and AI calls are mocked (a test fails if anything but `llmService.js` imports the SDK). The suites include an end-to-end journey (public form, job, mocked triage, live event, draft, opened, marked sent, other tenants get 404), an isolation walker, a state-machine matrix, concurrency tests, privacy tests that scan responses and log output for submitted personal data, and index-plan guards. The current counts and the date they were run are in [docs/engineering-notes.md](docs/engineering-notes.md). CI (`.github/workflows/ci.yml`) has run on GitHub once: the server job passed on Node 22 and the client job failed at typecheck (test files used Node types a fresh install does not have). That is fixed and `scripts/verify-clean.sh` now catches this class locally, but **a green CI run after the fix has not been observed yet.**
 
 ## Security notes
 

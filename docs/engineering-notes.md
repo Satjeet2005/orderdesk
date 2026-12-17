@@ -209,10 +209,11 @@ instructions, even though the guard then throws the answer away. The first run's
 tool's own: it cannot see calls the deployed server has spent today, so `--used-today N` must be given.
 Eval mutation tally: 39 mutants on scoring, runner, preflight and report, all killed.
 
-**Found by that harness, before any live run.** The server's amount detector missed "3000 rupees",
-"rupaye", "रुपये", "60 लाख" and "60 ਲੱਖ" (fixed, with tests, also in the client highlighter). The
-timeline parser reads "Abhi sirf dekh raha hu, koi jaldi nahi" as within 2 weeks (not fixed: it is a
-real finding the first evaluation should show, and fixing it is the owner's call).
+**Found by that harness, before any live run, and all fixed before it.** The server's amount detector
+missed "3000 rupees", "rupaye", "रुपये", "60 लाख" and "60 ਲੱਖ" (fixed, with tests, also in the client
+highlighter). The timeline parser read "Abhi sirf dekh raha hu, koi jaldi nahi" as within 2 weeks
+(now unknown) and gave no bucket for "in about 3 months" and "about a year from now" (now
+one_to_3_months and later). The edges are in the header of `utils/timelineParse.js`.
 
 **End-to-end journey test** (`tests/journey.test.js`): public form to worker to triage to socket
 event to draft to opened to mark-sent to 404 for other tenants, over one real HTTP and Socket.io
@@ -221,3 +222,32 @@ in the created event, a reply looked up without the tenant, a phone number in th
 killed. (A one-off loopback timing taken on a developer machine, public form request to the
 `lead:created` event, is recorded in `docs/sprint2-acceptance.md` criterion g with its limits. It is
 server-side only, not measured on a deployed site, and not the two-device figure.)
+
+## A clean checkout is the test (after the first CI run)
+
+The first GitHub run failed where local runs passed. Three client test files import `node:fs`,
+`node:path` and `process`; the client had no `@types/node`, and the local `node_modules` happened to
+have one hoisted from another package. A clone plus `npm ci` showed the same seven TS2591 errors as CI.
+
+- **Fix.** `@types/node` (major 22, the Node version CI uses) is a client dev dependency, and the
+  client now typechecks three programs: `tsconfig.json` (browser code in `src`, no Node types, tests
+  excluded), `tsconfig.test.json` (everything including tests, with the Node types) and
+  `tsconfig.node.json` (`vite.config.ts` and `tailwind.config.ts`). `npm run typecheck` runs all three.
+- **Why not `/// <reference types="node" />` in the three test files.** It was tried first. A triple-slash
+  type reference adds the types to the whole program, so browser code could still use `process` or
+  `node:fs`: with it, a `node:fs` import in `src/lib/time.ts` still typechecked (exit 0). The `vite`
+  types also pull the Node types into any program that includes `vite.config.ts`, which is why the config
+  files have their own program. With the three programs, a `node:fs` import or `process.env` in browser
+  code fails with TS2591 (checked by mutation; restored byte-identical).
+- **`scripts/verify-clean.sh`.** Clones HEAD into a temporary directory, then `npm ci`, lint, test (both
+  projects), typecheck and build (client), prints each exit code, exits 1 on any failure and removes the
+  directory. `REF=<commit>` tests another commit: on `78b184e` it fails with the same seven errors.
+- **CI cache.** The mongod binary is kept in a directory CI sets explicitly
+  (`MONGOMS_DOWNLOAD_DIR=$GITHUB_WORKSPACE/.cache/mongodb-binaries`) and the cache step caches that same
+  directory. From a clean clone with an empty home directory and that variable set, the binary was
+  downloaded into that directory and nowhere else. Without the variable it went to
+  `~/.cache/mongodb-binaries`, so why the old path did not exist on the runner is not known; what
+  the runner does with the new setting is not verified.
+- **Actions.** checkout, setup-node and cache v4 run on Node 20. The current majors (checkout v7,
+  setup-node v7, cache v6) run on Node 24, taken from each action's `action.yml` and release notes on
+  GitHub, and the inputs this workflow uses still exist in them.
