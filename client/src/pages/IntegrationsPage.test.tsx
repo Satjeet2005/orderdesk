@@ -286,6 +286,61 @@ describe('integrations page: switching business', () => {
   });
 });
 
+describe("integrations page: two guards stop one business's secret reaching another", () => {
+  const businesses = ['b1', 'b2'].map((id) => ({
+    id,
+    name: id,
+    vertical: 'real_estate',
+    city: null,
+    isArchived: false,
+  }));
+  const handlers = (): Record<string, FakeHandler> => ({
+    ...sessionFor(makeUser('agency_admin')),
+    'GET /businesses/b1/integrations/meta': () => ({ status: 200, data: { meta: meta() } }),
+    'GET /businesses/b2/integrations/meta': () => ({
+      status: 200,
+      data: { meta: meta({ verifyToken: 'token-of-b2' }) },
+    }),
+    'POST /businesses/b1/integrations/meta/rotate-secret': () => ({
+      status: 200,
+      data: { meta: { ...meta(), secret: SECRET } },
+    }),
+    'GET /businesses': () => ({ status: 200, data: { data: businesses, meta: {} } }),
+  });
+
+  it('guard 1: switching business forgets every cached settings page of the old one', async () => {
+    installFakeApi(handlers());
+    const user = userEvent.setup();
+    const { queryClient } = renderApp('/app/settings/integrations?b=b1');
+    await screen.findByText('verify-token-123');
+    queryClient.setQueryData(['settings', 'b1', 'other'], { private: true });
+    expect(queryClient.getQueryData(['settings', 'b1', 'integrations'])).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText('Business'), 'b2');
+    await screen.findByText('token-of-b2');
+    expect(queryClient.getQueryData(['settings', 'b1', 'integrations'])).toBeUndefined();
+    expect(queryClient.getQueryData(['settings', 'b1', 'other'])).toBeUndefined();
+  });
+
+  it('guard 2: even when the other business was visited earlier, its page never shows the secret just created', async () => {
+    installFakeApi(handlers());
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    const { queryClient } = renderApp('/app/settings/integrations?b=b2');
+    await screen.findByText('token-of-b2');
+    await user.selectOptions(screen.getByLabelText('Business'), 'b1');
+    await rotateAndConfirm(user);
+    await screen.findByText(SECRET);
+    // b2's page is already cached when the admin goes back (as if it had been prefetched)
+    queryClient.setQueryData(
+      ['settings', 'b2', 'integrations'],
+      meta({ verifyToken: 'token-of-b2' }),
+    );
+    await user.selectOptions(screen.getByLabelText('Business'), 'b2');
+    await screen.findByText('token-of-b2');
+    expect(document.body.textContent).not.toContain('whsec_');
+  });
+});
+
 async function queryClientRefetch() {
   await new Promise((r) => setTimeout(r, 20));
 }

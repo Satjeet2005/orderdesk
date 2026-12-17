@@ -127,7 +127,9 @@ Server and client suites run with no network: the database is in memory, no exte
 - Rate limits are per process and reset on restart.
 - Free-tier hosting sleeps; the first request after idle can be slow, and because the job worker runs inside the API process, AI jobs also wait until the host wakes. **[PLACEHOLDER: not measured.]**
 - Live updates need `VITE_SOCKET_URL` pointing straight at the API (WebSockets do not pass the Vercel `/api` rewrite) and `CLIENT_ORIGIN` equal to the site's exact origin. Events carry only ids and the page refetches over the normal API. Not verified on a real proxy or host. **[PLACEHOLDER: not measured.]**
-- Live highlighting covers the inbox list; the board and Today refetch quietly without marking cards.
+- Live highlighting covers inbox rows only (not the board or Today, which refetch quietly without marking anything).
+- Re-run analysis and reply drafts spend the same daily AI budget as the public demo's triage (they may use the calls kept in reserve), so heavy use by signed-in people leaves less for visitors.
+- Client and server have been tested separately (the client against a mock socket, the server against the real `socket.io-client`), but no automated test runs them together yet.
 - Hindi and Punjabi interface and demo wording has not been reviewed by a native reader.
 - Accessibility was built in (labels, focus handling, live regions, no colour-only status) but **has not been checked with a screen reader or Lighthouse**.
 
