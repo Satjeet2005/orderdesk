@@ -27,7 +27,7 @@ import { createWorker } from '../src/jobs/worker.js';
 import { handlers } from '../src/jobs/handlers.js';
 import { issueRenderToken } from '../src/services/renderToken.js';
 import { startDb, stopDb, clearDb } from './helpers/db.js';
-import { createAgency, createBusiness, createUserWithRole } from './helpers/auth.js';
+import { createBusiness, createUserWithRole } from './helpers/auth.js';
 import { aiFixture, replyOutput, triageOutput } from './helpers/ai.js';
 import {
   closeClients,
