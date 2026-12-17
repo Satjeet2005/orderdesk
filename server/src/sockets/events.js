@@ -37,6 +37,7 @@ function publish(event, lead, payload) {
   if (!current) return;
   try {
     current.emitTo(roomsOf(lead), event, payload);
+    logger.debug({ event }, 'Event emitted');
   } catch (err) {
     logger.error({ errName: err?.name, event }, 'Could not emit event');
   }

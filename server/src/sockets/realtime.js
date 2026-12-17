@@ -68,7 +68,10 @@ export function createRealtime(
       // Browsers state where the page came from; it must be exactly the configured origin.
       // Non-browser clients send no Origin and prove themselves with the token alone.
       const origin = req.headers.origin;
-      if (origin !== undefined && !allowed.has(origin)) return callback('Forbidden origin', false);
+      if (origin !== undefined && !allowed.has(origin)) {
+        logger.info({ reason: 'origin' }, 'Socket refused');
+        return callback('Forbidden origin', false);
+      }
       // Throttle NEW sessions only (an upgrade of an existing session carries its sid).
       if (!/[?&]sid=/.test(req.url ?? '')) {
         const ip = clientIp({ headers: req.headers, socket: req.socket }, trustProxyHops);
@@ -76,6 +79,7 @@ export function createRealtime(
         const recent = (attempts.get(ip) ?? []).filter((t) => now - t < 60_000);
         if (recent.length >= connectPerMinute) {
           attempts.set(ip, recent);
+          logger.info({ reason: 'throttle' }, 'Socket refused');
           return callback('Too many connections', false);
         }
         recent.push(now);
@@ -95,11 +99,15 @@ export function createRealtime(
     try {
       const token = socket.handshake.auth?.token;
       if (typeof token !== 'string' || token.length === 0 || token.length > MAX_TOKEN_CHARS) {
+        logger.info({ reason: 'auth' }, 'Socket refused');
         return next(new Error(DENIED));
       }
       const claims = verifyAccessToken(token);
       const { account, problem } = await loadLiveAccount(claims.sub);
-      if (!account || problem) return next(new Error(DENIED));
+      if (!account || problem) {
+        logger.info({ reason: 'account' }, 'Socket refused');
+        return next(new Error(DENIED));
+      }
       socket.data = {
         userId: String(account._id),
         role: account.role,
@@ -109,6 +117,7 @@ export function createRealtime(
       };
       return next();
     } catch {
+      logger.info({ reason: 'auth' }, 'Socket refused');
       return next(new Error(DENIED)); // bad signature, expired, malformed, or a database hiccup: same answer
     }
   });
@@ -118,6 +127,7 @@ export function createRealtime(
       { headers: socket.handshake.headers, socket: socket.conn.request.socket },
       trustProxyHops,
     );
+    logger.debug({ role: socket.data.role }, 'Socket connected');
     open.set(ip, (open.get(ip) ?? 0) + 1);
     if (open.get(ip) > maxPerIp) {
       socket.disconnect(true);
@@ -130,7 +140,10 @@ export function createRealtime(
     // Gone when the token runs out (the client reconnects with a fresh one).
     const remaining = socket.data.expiresAtMs - nowMs();
     const timer = setTimeout(
-      () => socket.disconnect(true),
+      () => {
+        logger.debug({ role }, 'Socket token expired');
+        socket.disconnect(true);
+      },
       Math.min(Math.max(remaining, 0), MAX_TIMER_MS),
     );
     timer.unref?.();
@@ -144,7 +157,8 @@ export function createRealtime(
       if (event !== 'ping') socket.disconnect(true);
     });
 
-    socket.on('disconnect', () => {
+    socket.on('disconnect', (reason) => {
+      logger.debug({ reason }, 'Socket disconnected');
       clearTimeout(timers.get(socket.id));
       timers.delete(socket.id);
       open.set(ip, Math.max(0, (open.get(ip) ?? 1) - 1));

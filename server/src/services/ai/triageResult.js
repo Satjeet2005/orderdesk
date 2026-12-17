@@ -1,4 +1,5 @@
 import { parseInrBudget, resolveBudget } from '../../utils/inrAmount.js';
+import { parseTimeline } from '../../utils/timelineParse.js';
 import { quoteInMessage, sanitiseUntrusted, stripContactData } from './guards.js';
 import { scoreLead } from './scoring.js';
 
@@ -14,7 +15,7 @@ const clean = (s, max) =>
 
 const hasQuote = (quote, message) => Boolean(quote) && quoteInMessage(quote, message);
 
-export function buildTriageResult({ out, verticalKeys, lead, business }) {
+export function buildTriageResult({ out, verticalKeys, lead, business, now = new Date() }) {
   const message = lead.message ?? '';
   const ev = out.evidence;
   const form = lead.formAnswers ?? {};
@@ -23,7 +24,13 @@ export function buildTriageResult({ out, verticalKeys, lead, business }) {
 
   // What the visitor picked in the form is not AI output, so it needs no quote.
   const formTimeline = form.timeline && form.timeline !== 'unknown' ? form.timeline : null;
-  const timeline = formTimeline ?? (hasQuote(ev.timeline, message) ? out.timeline : 'unknown');
+  // Our own reading of the message wins over the model's label where it finds a bucket: a quote
+  // that is really in the message does not prove the label fits it. The model's label is used only
+  // when the parse finds nothing, and then only with its quote.
+  const parsed = parseTimeline(message, lead.createdAt ?? now);
+  const modelTimeline =
+    hasQuote(ev.timeline, message) && !parsed.negated ? out.timeline : 'unknown';
+  const timeline = formTimeline ?? (parsed.bucket !== 'unknown' ? parsed.bucket : modelTimeline);
 
   const quoteOk = hasQuote(ev.budget, message);
   const text = form.budget && parseInrBudget(form.budget) ? form.budget : quoteOk ? ev.budget : '';

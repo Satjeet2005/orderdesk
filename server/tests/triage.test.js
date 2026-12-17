@@ -39,7 +39,7 @@ describe('a good answer', () => {
     expect(l.ai).toMatchObject({
       status: 'done',
       urgency: 'hot',
-      score: 100, // buy 25 + immediate 30 + budget 15 + area 10 + phone 10 + email 5 + specific 5
+      score: 100, // buy 25 + within_2_weeks 30 + budget 15 + area 10 + phone 10 + email 5 + specific 5
       summary: expect.stringContaining('2BHK'),
       isSpam: false,
       model: 'fake-model',
@@ -49,7 +49,7 @@ describe('a good answer', () => {
     expect(l.ai.error).toBeUndefined();
     expect(l.ai.reasons).toEqual([
       'Lead wants to buy (+25)',
-      'Lead needs it immediately (+30)',
+      'Lead needs it within 2 weeks (+30)',
       'A budget was given (+15)',
       'Location is in the business area (+10)',
       'Valid phone number (+10)',
@@ -58,7 +58,7 @@ describe('a good answer', () => {
     ]);
     expect(l.ai.extracted).toEqual({
       intent: 'buy',
-      timeline: 'immediate',
+      timeline: 'within_2_weeks',
       budgetMinPaise: null,
       budgetMaxPaise: 6_000_000_00, // from OUR parse of "60 lakh tak", an upper bound only
       locations: ['Sector 70'],
@@ -138,7 +138,10 @@ describe('a good answer', () => {
 
 describe('evidence: a value without a real quote is dropped', () => {
   it('nothing quoted means neutral values and a low score', async () => {
-    const { lead } = await aiFixture();
+    // no timeline words in the message: our own timeline parse would (rightly) find "jaldi"
+    const { lead } = await aiFixture({
+      lead: { message: '2BHK chahiye Sector 70 ke paas, budget 60 lakh tak' },
+    });
     await run(
       lead,
       fakeLlm(
@@ -162,7 +165,9 @@ describe('evidence: a value without a real quote is dropped', () => {
   });
 
   it('a quote that is NOT in the message is dropped, even when it sounds right', async () => {
-    const { lead } = await aiFixture();
+    const { lead } = await aiFixture({
+      lead: { message: '2BHK chahiye Sector 70 ke paas, budget 60 lakh tak' },
+    });
     await run(
       lead,
       fakeLlm(
@@ -291,7 +296,7 @@ describe('evidence: a value without a real quote is dropped', () => {
     );
     expect((await stored(a.lead)).ai.extracted).toMatchObject({
       budgetMaxPaise: 6_000_000_00,
-      timeline: 'immediate',
+      timeline: 'within_2_weeks',
       intent: 'buy',
     });
     const pa = 'ਮੈਨੂੰ ਸੈਕਟਰ 70 ਵਿੱਚ 2 ਬੀਐਚਕੇ ਚਾਹੀਦਾ ਹੈ, ਬਜਟ 60 ਲੱਖ ਤੱਕ';
@@ -629,5 +634,80 @@ describe('buildTriageInput', () => {
       config,
     });
     expect(input).toMatchObject({ campaign: '', city: '', serviceAreas: [], today: '2026-12-17' });
+  });
+});
+
+describe('timeline: our own parse of the message wins over the model label', () => {
+  const smokeMessage =
+    'Namaste, mujhe Sector 70 Mohali ke paas 2BHK flat chahiye, budget 60 lakh tak hai. Agle mahine tak shift hona hai, jaldi site visit karwa dijiye.';
+  const evidence = {
+    intent: 'chahiye',
+    timeline: 'Agle mahine tak shift hona hai',
+    budget: '60 lakh tak',
+    location: 'Sector 70',
+    requirement: '2BHK',
+  };
+
+  it('"agle mahine" labelled immediate by the model is stored as 1-3 months and scored as such', async () => {
+    const { lead } = await aiFixture({ lead: { message: smokeMessage } });
+    await run(lead, fakeLlm(triageOutput({ timeline: 'immediate', evidence })));
+    const l = await stored(lead);
+    expect(l.ai.extracted.timeline).toBe('one_to_3_months');
+    expect(l.ai.reasons).toContain('Lead plans in 1 to 3 months (+20)');
+    expect(l.ai.reasons.join(' ')).not.toMatch(/immediately|within 2 weeks/);
+    expect(l.ai.score).toBe(90); // buy 25 + 1-3 months 20 + budget 15 + area 10 + phone 10 + email 5 + specific 5
+  });
+
+  it('a bucket found in the message is used even when the model gave no quote (it is our own reading)', async () => {
+    const { lead } = await aiFixture({ lead: { message: smokeMessage } });
+    await run(
+      lead,
+      fakeLlm(triageOutput({ timeline: 'later', evidence: { ...evidence, timeline: '' } })),
+    );
+    expect((await stored(lead)).ai.extracted.timeline).toBe('one_to_3_months');
+  });
+
+  it('when the parse finds nothing, the model label counts only with its quote', async () => {
+    const message = '2BHK chahiye Sector 70 ke paas, budget 60 lakh tak, sochna hai';
+    const a = await aiFixture({ lead: { message } });
+    await run(
+      a.lead,
+      fakeLlm(
+        triageOutput({
+          timeline: 'within_3_months',
+          evidence: { ...evidence, timeline: 'sochna hai' },
+        }),
+      ),
+    );
+    expect((await stored(a.lead)).ai.extracted.timeline).toBe('within_3_months');
+    const b = await aiFixture({ lead: { message } });
+    await run(
+      b.lead,
+      fakeLlm(
+        triageOutput({ timeline: 'within_3_months', evidence: { ...evidence, timeline: '' } }),
+      ),
+    );
+    expect((await stored(b.lead)).ai.extracted.timeline).toBe('unknown');
+  });
+
+  it('what the visitor picked on the form still comes first', async () => {
+    const { lead } = await aiFixture({
+      lead: { message: smokeMessage, formAnswers: { timeline: 'later' } },
+    });
+    await run(lead, fakeLlm(triageOutput({ timeline: 'immediate', evidence })));
+    expect((await stored(lead)).ai.extracted.timeline).toBe('later');
+  });
+
+  it('text that says "not urgent" does not become urgent through a model label', async () => {
+    const message = '2BHK chahiye Sector 70 ke paas, budget 60 lakh tak, abhi nahi, jaldi nahi';
+    const { lead } = await aiFixture({ lead: { message } });
+    await run(
+      lead,
+      fakeLlm(
+        triageOutput({ timeline: 'immediate', evidence: { ...evidence, timeline: 'jaldi' } }),
+      ),
+    );
+    // a cancelled cue is unknown, and the model's opposite label is not used as a fallback
+    expect((await stored(lead)).ai.extracted.timeline).toBe('unknown');
   });
 });

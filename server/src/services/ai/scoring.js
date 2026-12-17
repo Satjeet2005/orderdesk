@@ -7,7 +7,16 @@ export const WARM_MIN = 40;
 export const MAX_SCORE = 100;
 
 const INTENT_POINTS = { buy: 25, rent: 25, sell: 25, book: 25, enquire: 10 };
-const TIMELINE_POINTS = { immediate: 30, within_3_months: 20, later: 5 };
+// The first three are the code buckets (utils/timelineParse.js); the older labels stay for form
+// answers and leads stored before the parser existed.
+const TIMELINE_POINTS = {
+  within_2_weeks: 30,
+  one_to_3_months: 20,
+  three_to_6_months: 10,
+  later: 5,
+  immediate: 30,
+  within_3_months: 20,
+};
 
 const INTENT_TEXT = {
   buy: 'wants to buy',
@@ -17,6 +26,9 @@ const INTENT_TEXT = {
   enquire: 'is enquiring',
 };
 const TIMELINE_TEXT = {
+  within_2_weeks: 'needs it within 2 weeks',
+  one_to_3_months: 'plans in 1 to 3 months',
+  three_to_6_months: 'plans in 3 to 6 months',
   immediate: 'needs it immediately',
   within_3_months: 'plans within 3 months',
   later: 'plans for later',

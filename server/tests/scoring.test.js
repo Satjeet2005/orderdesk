@@ -18,6 +18,9 @@ describe('each rule on its own (PRD 11.2)', () => {
   });
 
   it.each([
+    ['within_2_weeks', 30],
+    ['one_to_3_months', 20],
+    ['three_to_6_months', 10],
     ['immediate', 30],
     ['within_3_months', 20],
     ['later', 5],
