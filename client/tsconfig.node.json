@@ -1,0 +1,7 @@
+{
+  // The build tool's own config files run in Node, not in the browser. Kept apart so the vite types
+  // (which pull in the Node types) are not part of the browser program in tsconfig.json.
+  "extends": "./tsconfig.json",
+  "include": ["vite.config.ts", "tailwind.config.ts"],
+  "exclude": []
+}

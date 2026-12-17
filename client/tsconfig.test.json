@@ -1,0 +1,7 @@
+{
+  // Everything in tsconfig.json plus the tests, with the Node types the tests (fs, path, process) need.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["vite/client", "node"] },
+  "include": ["src"],
+  "exclude": []
+}

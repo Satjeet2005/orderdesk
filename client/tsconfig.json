@@ -17,5 +17,8 @@
     "noEmit": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "vite.config.ts", "tailwind.config.ts"]
+  "include": ["src"],
+  // Browser code only. Tests are checked by tsconfig.test.json and the build config files by
+  // tsconfig.node.json; those two alone know the Node types, so browser code cannot reach Node APIs.
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test"]
 }
