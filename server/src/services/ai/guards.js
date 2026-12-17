@@ -269,8 +269,48 @@ export function guardReplyText(
   return { text: out, flags: [...flags] };
 }
 
-const AMOUNT_IN_TEXT =
-  /(?:₹|\brs\.?|\binr)\s*\d[\d,]*(?:\.\d+)?(?:\s*(?:lakhs?|lacs?|crores?|cr|k|thousand|hazaar))?|\d[\d,]*(?:\.\d+)?\s*(?:lakhs?|lacs?|crores?|cr|k|thousand|hazaar)(?![a-z])/gi;
+// A rupee amount as people write it: ₹500, Rs 4,500, 55 lakh, 1.2 crore, 50k, 3000 rupees, and the same
+// in Devanagari and Gurmukhi (60 लाख, 3000 रुपये, 60 ਲੱਖ, 3000 ਰੁਪਏ). Patterns are written in NFC because
+// the draft text is NFC and letters such as ड़ and ਜ਼ decompose under NFC.
+const nfc = (words) => words.map((w) => w.normalize('NFC')).join('|');
+// Written with escapes: these three words use letters (ड़ ज़) that have a precomposed form, and the
+// text we match is NFC (decomposed), so the patterns must go through nfc() to line up.
+const AMOUNT_UNITS = nfc([
+  'lakhs?',
+  'lacs?',
+  'crores?',
+  'cr',
+  'k',
+  'thousand',
+  'hazaar',
+  'hajar',
+  'लाख',
+  '\u0915\u0930\u094B\u095C',
+  'करोड',
+  '\u0939\u095B\u093E\u0930',
+  'हजार',
+  'ਲੱਖ',
+  'ਕਰੋੜ',
+  '\u0A39\u0A5B\u0A3E\u0A30',
+]);
+const CURRENCY_WORDS = nfc([
+  'rupees?',
+  'rupaye',
+  'rupaiye',
+  'rupay',
+  'रुपये',
+  'रुपए',
+  'रुपया',
+  'ਰੁਪਏ',
+  'ਰੁਪਈਏ',
+]);
+const NUMBER = '[\\d०-९੦-੯][\\d,०-९੦-੯]*(?:\\.[\\d०-९੦-੯]+)?';
+const NOT_LETTER_AFTER = '(?![\\p{L}\\p{M}])';
+const AMOUNT_IN_TEXT = new RegExp(
+  `(?:₹|\\brs\\.?|\\binr)\\s*${NUMBER}(?:\\s*(?:${AMOUNT_UNITS})${NOT_LETTER_AFTER})?` +
+    `|${NUMBER}\\s*(?:${AMOUNT_UNITS}|${CURRENCY_WORDS})${NOT_LETTER_AFTER}`,
+  'giu',
+);
 
 /** Every rupee amount written in `text`, as integer paise. */
 export function amountsIn(text) {

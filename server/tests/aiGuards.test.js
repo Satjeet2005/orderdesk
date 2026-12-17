@@ -313,6 +313,56 @@ describe('amountsIn', () => {
   it('is empty for non-strings', () => {
     expect(amountsIn(null).size).toBe(0);
   });
+
+  it('reads amounts written with a currency word, in Latin, Devanagari and Gurmukhi', () => {
+    const paise = (t) => [...amountsIn(t.normalize('NFC'))];
+    expect(paise('A root canal costs 3000 rupees.')).toEqual([300_000]);
+    expect(paise('Kimat 3000 rupaye hai')).toEqual([300_000]);
+    expect(paise('कीमत 3000 रुपये है')).toEqual([300_000]);
+    expect(paise('ਕੀਮਤ 3000 ਰੁਪਏ ਹੈ')).toEqual([300_000]);
+  });
+
+  it('reads Devanagari and Gurmukhi units and digits (60 लाख, 1 करोड़, ५५ लाख, 60 ਲੱਖ)', () => {
+    const paise = (t) => [...amountsIn(t.normalize('NFC'))];
+    expect(paise('कीमत 60 लाख है')).toEqual([600_000_000]);
+    expect(paise('1 करोड़ में')).toEqual([1_000_000_000]);
+    expect(paise('कीमत ५५ लाख है')).toEqual([550_000_000]);
+    expect(paise('ਕੀਮਤ 60 ਲੱਖ ਹੈ')).toEqual([600_000_000]);
+    expect(paise('ਸਿਰਫ਼ 2 ਕਰੋੜ')).toEqual([2_000_000_000]);
+  });
+
+  it('matches the precomposed and the decomposed spelling of ड़ and ज़ alike (NFC text)', () => {
+    const crore = '1 \u0915\u0930\u094B\u095C'; // करोड़ with the precomposed ड़ (U+095C)
+    const hazaar = '5 \u0939\u095B\u093E\u0930'; // हज़ार with the precomposed ज़ (U+095B)
+    const hazaarPa = '5 \u0A39\u0A5B\u0A3E\u0A30'; // ਹਜ਼ਾਰ with the precomposed ਜ਼ (U+0A5B)
+    for (const form of ['NFC', 'NFD', 'NFKC']) {
+      expect([...amountsIn(crore.normalize(form))]).toEqual([1_000_000_000]);
+      expect([...amountsIn(hazaar.normalize(form))]).toEqual([500_000]);
+      expect([...amountsIn(hazaarPa.normalize(form))]).toEqual([500_000]);
+    }
+  });
+
+  it('does not mistake times, sizes or counts for money', () => {
+    expect(amountsIn('Open 10am to 6pm, 2BHK, Sector 70, 5km away, 10 kids, 1200 sqft').size).toBe(
+      0,
+    );
+  });
+});
+
+describe('guardReplyText: amounts written with words are flagged like symbols', () => {
+  const ctx = { knowledgeText: 'Consultation is ₹500.', leadMessage: 'How much?' };
+  it.each([
+    'A root canal costs 3000 rupees.',
+    'Kimat 3000 rupaye hai',
+    'कीमत 60 लाख है',
+    'ਕੀਮਤ 3000 ਰੁਪਏ ਹੈ',
+  ])('flags an amount that is not in the knowledge text: %s', (text) => {
+    expect(guardReplyText(text, ctx).flags).toEqual(['unverified_amount']);
+  });
+  it('does not flag the same amount when the knowledge text has it, however it is written', () => {
+    expect(guardReplyText('The consultation is 500 rupees.', ctx).flags).toEqual([]);
+    expect(guardReplyText('Consultation Rs 500 hai.', ctx).flags).toEqual([]);
+  });
 });
 
 describe('script check', () => {

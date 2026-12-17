@@ -10,11 +10,35 @@ export const FLAG_TEXT: Record<GuardFlag, string> = {
     'The draft may say something that is not in your business details. Read it carefully.',
 };
 
-// A rupee amount as people write it: ₹60 lakh, Rs. 45,00,000, 1.2 crore, 50k, 60 लाख.
-const UNIT =
-  '(?:lakhs?|lacs?|crores?|cr|hazaar|hajar|thousand|k|लाख|करोड़|करोड|हज़ार|हजार|ਲੱਖ|ਕਰੋੜ|ਹਜ਼ਾਰ)';
+// A rupee amount as people write it: ₹60 lakh, Rs. 45,00,000, 1.2 crore, 50k, 60 लाख, 3000 rupees,
+// 3000 रुपये. The server detects the same set (guards.js, amountsIn) and flags the draft; this only
+// shows WHERE they are. Words with ड़ ज़ are listed in precomposed and decomposed spelling because
+// the draft text from the server is NFC (decomposed).
+const both = (words: string[]): string =>
+  [...new Set(words.flatMap((w) => [w, w.normalize('NFC')]))].join('|');
+const UNIT = `(?:${both([
+  'lakhs?',
+  'lacs?',
+  'crores?',
+  'cr',
+  'hazaar',
+  'hajar',
+  'thousand',
+  'k',
+  'लाख',
+  '\u0915\u0930\u094B\u095C',
+  'करोड',
+  '\u0939\u095B\u093E\u0930',
+  'हजार',
+  'ਲੱਖ',
+  'ਕਰੋੜ',
+  '\u0A39\u0A5B\u0A3E\u0A30',
+])})`;
+const CURRENCY = `(?:${both(['rupees?', 'rupaye', 'rupaiye', 'rupay', 'रुपये', 'रुपए', 'रुपया', 'ਰੁਪਏ', 'ਰੁਪਈਏ'])})`;
+const NUM = '[\\d०-९੦-੯][\\d,०-९੦-੯]*(?:\\.[\\d०-९੦-੯]+)?';
+const END = '(?![\\p{L}\\p{M}])';
 const AMOUNT = new RegExp(
-  `(?:(?:₹|rs\\.?|inr)\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?${UNIT}(?![\\p{L}\\p{M}]))?|\\d[\\d,]*(?:\\.\\d+)?\\s?${UNIT}(?![\\p{L}\\p{M}]))`,
+  `(?:(?:₹|rs\\.?|inr)\\s?${NUM}(?:\\s?${UNIT}${END})?|${NUM}\\s?(?:${UNIT}|${CURRENCY})${END})`,
   'giu',
 );
 
