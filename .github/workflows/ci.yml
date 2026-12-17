@@ -16,6 +16,10 @@ jobs:
   server:
     name: Server (lint, test)
     runs-on: ubuntu-latest
+    env:
+      # Where mongodb-memory-server keeps its mongod binary. Set explicitly (it would otherwise pick
+      # one of several default places) so the cache step below caches the directory the binary is in.
+      MONGOMS_DOWNLOAD_DIR: ${{ github.workspace }}/.cache/mongodb-binaries
     defaults:
       run:
         working-directory: server
@@ -30,7 +34,7 @@ jobs:
       - name: Cache the mongodb-memory-server binary
         uses: actions/cache@v4
         with:
-          path: ~/.cache/mongodb-binaries
+          path: ${{ env.MONGOMS_DOWNLOAD_DIR }}
           key: mongodb-memory-server-${{ runner.os }}-${{ hashFiles('server/package-lock.json') }}
           restore-keys: mongodb-memory-server-${{ runner.os }}-
       - run: npm ci
@@ -38,6 +42,9 @@ jobs:
       - run: npm test
         env:
           NODE_ENV: test
+      - name: Show the cached mongod binary
+        if: always()
+        run: ls -la "$MONGOMS_DOWNLOAD_DIR"
 
   client:
     name: Client (lint, test, typecheck, build)
