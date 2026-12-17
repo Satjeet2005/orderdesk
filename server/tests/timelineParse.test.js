@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { bucketForDays, parseTimeline, timelineBucket } from '../src/utils/timelineParse.js';
+import {
+  BROWSING_PHRASES,
+  bucketForDays,
+  parseTimeline,
+  timelineBucket,
+} from '../src/utils/timelineParse.js';
 
 // "Today" is fixed: years, months and festivals are read against it.
 const NOW = new Date('2026-12-17T10:00:00Z');
@@ -188,5 +193,127 @@ describe('bucketForDays: the edges', () => {
     [1000, 'later'],
   ])('%i days -> %s', (days, expected) => {
     expect(bucketForDays(days)).toBe(expected);
+  });
+});
+
+describe('timelineParse: browsing and "no hurry" mean no timeline', () => {
+  // The original miss, then the same idea in every language and phrasing. None may become a bucket.
+  it.each([
+    'Abhi sirf dekh raha hu, koi jaldi nahi.',
+    'Flat ki price kya hai? Abhi sirf dekh raha hu, koi jaldi nahi.',
+    'abhi sirf dekh rahi hu',
+    'abhi sirf dekh rahe hain',
+    'sirf dekh raha hu abhi',
+    'koi jaldi nahi hai, abhi plan bana raha hu',
+    'jaldi nahi, abhi options dekh raha hu',
+    'no hurry',
+    'There is no hurry, I want to see options right now',
+    "I'm not in a hurry, just browsing",
+    'not in a hurry at all, abhi dekh raha hu',
+    'just browsing right now',
+    'just exploring, asap is not needed',
+    'only looking around at the moment, no rush',
+    'बस देख रहा हूँ अभी, कोई जल्दी नहीं',
+    'अभी सिर्फ देख रहे हैं, कोई जल्दी नहीं।',
+    'जल्दी नहीं है, अभी सिर्फ़ देख रही हूँ',
+    'ਹੁਣੇ ਸਿਰਫ਼ ਦੇਖ ਰਿਹਾ ਹਾਂ, ਕੋਈ ਕਾਹਲੀ ਨਹੀਂ',
+    'ਹਾਲੇ ਸਿਰਫ਼ ਦੇਖ ਰਹੇ ਹਾਂ, ਕੋਈ ਕਾਹਲੀ ਨਹੀਂ।',
+    'ਕੋਈ ਜਲਦੀ ਨਹੀਂ, ਹੁਣੇ ਬੱਸ ਦੇਖ ਰਹੀ ਹਾਂ',
+    'aaram se, abhi bas dekh rahe hain',
+  ])('%s -> unknown, and the model label is not used either', (text) => {
+    expect(parseTimeline(text, NOW)).toMatchObject({ bucket: 'unknown', negated: true });
+  });
+
+  it('a concrete time frame still wins over "just looking"', () => {
+    expect(bucket('just browsing, but I will buy in 3 months')).toBe('one_to_3_months');
+    expect(bucket('sirf dekh raha hu, 6 mahine baad lena hai')).toBe('three_to_6_months');
+    expect(bucket('koi jaldi nahi, agle mahine tak dekhenge')).toBe('one_to_3_months');
+    expect(bucket('कोई जल्दी नहीं, 2 साल बाद लेना है')).toBe('later');
+    expect(bucket('ਕੋਈ ਕਾਹਲੀ ਨਹੀਂ, ਕੱਲ੍ਹ ਸਾਈਟ ਵਿਜ਼ਿਟ ਕਰਨੀ ਹੈ')).toBe('within_2_weeks');
+  });
+
+  it('an active search is not browsing: "dekh raha hu" and "looking for" alone say nothing against urgency', () => {
+    expect(bucket('2bhk dekh raha hu, jaldi chahiye')).toBe('within_2_weeks');
+    expect(bucket('I am looking for a 2BHK, need it urgently')).toBe('within_2_weeks');
+    expect(bucket('just looking for a flat, urgent')).toBe('within_2_weeks');
+    expect(bucket('abhi chahiye 2bhk')).toBe('within_2_weeks');
+  });
+
+  it('words that merely contain a browsing phrase do not count', () => {
+    expect(bucket('no hurrying, I need it urgentlyx')).toBe('unknown'); // nothing recognised, not a bucket
+    expect(bucket('this is urgent, norush1')).toBe('within_2_weeks');
+  });
+
+  it('a lone "urgent" with no browsing words still counts', () => {
+    expect(bucket('urgent')).toBe('within_2_weeks');
+    expect(parseTimeline('urgent', NOW).negated).toBe(false);
+  });
+});
+
+const EXPECTED_BROWSING_PHRASES = [
+  'just browsing',
+  'just exploring',
+  'just looking around',
+  'just looking at options',
+  'only browsing',
+  'only exploring',
+  'only looking around',
+  'window shopping',
+  'no hurry',
+  'no rush',
+  'no urgency',
+  'not in a hurry',
+  'not in any hurry',
+  'not in a rush',
+  'not in any rush',
+  'not urgent',
+  'sirf dekh',
+  'bas dekh',
+  'jaldi nahi',
+  'hurry nahi',
+  'rush nahi',
+  'urgency nahi',
+  'jaldi nhi',
+  'jldi nahi',
+  'jaldbazi nahi',
+  'urgent nahi',
+  'urgent nhi',
+  'aaram se',
+  'aram se',
+  'सिर्फ देख',
+  'सिर्फ़ देख',
+  'केवल देख',
+  'बस देख',
+  'जल्दी नहीं',
+  'जल्दी नही',
+  'जल्दबाजी नहीं',
+  'जल्दबाज़ी नहीं',
+  'आराम से',
+  'ਸਿਰਫ਼ ਦੇਖ',
+  'ਸਿਰਫ ਦੇਖ',
+  'ਬੱਸ ਦੇਖ',
+  'ਕਾਹਲੀ ਨਹੀਂ',
+  'ਜਲਦੀ ਨਹੀਂ',
+  'ਆਰਾਮ ਨਾਲ',
+];
+
+describe('timelineParse: every browsing phrase works on its own', () => {
+  it('the phrase list is exactly the one written here (a change must be a decision)', () => {
+    expect(BROWSING_PHRASES).toEqual(EXPECTED_BROWSING_PHRASES);
+  });
+  // "abhi" (now) sits before a comma, so the only thing that can cancel it is the phrase itself.
+  it('without a phrase the weak cue counts', () => {
+    expect(bucket('abhi pooch raha hu, bas itna hi')).toBe('within_2_weeks');
+  });
+  it.each(EXPECTED_BROWSING_PHRASES)('"%s"', (phrase) => {
+    expect(parseTimeline(`abhi pooch raha hu, ${phrase} hai`, NOW)).toMatchObject({
+      bucket: 'unknown',
+      negated: true,
+    });
+  });
+  it('there is a phrase in each script', () => {
+    expect(BROWSING_PHRASES.some((p) => /\p{Script=Devanagari}/u.test(p))).toBe(true);
+    expect(BROWSING_PHRASES.some((p) => /\p{Script=Gurmukhi}/u.test(p))).toBe(true);
+    expect(BROWSING_PHRASES.some((p) => /^[a-z ]+$/.test(p))).toBe(true);
   });
 });

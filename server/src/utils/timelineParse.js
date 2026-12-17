@@ -326,6 +326,64 @@ const phraseRe = (words) =>
       .join('|')})${R}`,
     'gu',
   );
+// Browsing or "no hurry": the visitor says outright that there is no deadline. This is meaning, not
+// a negation next to one word, so it works wherever it sits in the message: in "Abhi sirf dekh raha
+// hu, koi jaldi nahi" the cue "abhi" is in another clause from "nahi". It cancels the weak "fast"
+// cues (abhi, jaldi, urgent...) and stops the model's label from being used. A concrete time frame
+// ("in 3 months", "next month", a festival) still wins: "just looking, will buy in 3 months".
+// Phrases need their own words ("sirf dekh", "just browsing"): "dekh raha hu" alone is "I am
+// looking for one", which is an active search, and "just looking for a 2BHK" is the same.
+export const BROWSING_PHRASES = [
+  // English
+  'just browsing',
+  'just exploring',
+  'just looking around',
+  'just looking at options',
+  'only browsing',
+  'only exploring',
+  'only looking around',
+  'window shopping',
+  'no hurry',
+  'no rush',
+  'no urgency',
+  'not in a hurry',
+  'not in any hurry',
+  'not in a rush',
+  'not in any rush',
+  'not urgent',
+  // Hinglish
+  'sirf dekh',
+  'bas dekh',
+  'jaldi nahi',
+  'hurry nahi',
+  'rush nahi',
+  'urgency nahi',
+  'jaldi nhi',
+  'jldi nahi',
+  'jaldbazi nahi',
+  'urgent nahi',
+  'urgent nhi',
+  'aaram se',
+  'aram se',
+  // Devanagari
+  'सिर्फ देख',
+  'सिर्फ़ देख',
+  'केवल देख',
+  'बस देख',
+  'जल्दी नहीं',
+  'जल्दी नही',
+  'जल्दबाजी नहीं',
+  'जल्दबाज़ी नहीं',
+  'आराम से',
+  // Gurmukhi
+  'ਸਿਰਫ਼ ਦੇਖ',
+  'ਸਿਰਫ ਦੇਖ',
+  'ਬੱਸ ਦੇਖ',
+  'ਕਾਹਲੀ ਨਹੀਂ',
+  'ਜਲਦੀ ਨਹੀਂ',
+  'ਆਰਾਮ ਨਾਲ',
+];
+const BROWSING = phraseRe(BROWSING_PHRASES);
 const STRONG = STRONG_PHRASES.map(([bucket, ws]) => [bucket, phraseRe(ws)]);
 const WEAK = WEAK_PHRASES.map(([bucket, ws]) => [bucket, phraseRe(ws)]);
 
@@ -410,6 +468,7 @@ export function parseTimeline(rawText, now = new Date()) {
   const strong = [];
   const weak = [];
   let negated = false;
+  const browsing = text.search(BROWSING) >= 0;
   const take = (list, bucket, m, label) => {
     const start = m.index;
     const end = m.index + m[0].length;
@@ -498,6 +557,7 @@ export function parseTimeline(rawText, now = new Date()) {
       negated,
     };
   };
+  if (browsing && strong.length === 0) return { ...none, negated: true };
   return pick(strong, 'strong') ?? pick(weak, 'weak') ?? { ...none, negated };
 }
 

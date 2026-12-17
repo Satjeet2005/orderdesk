@@ -712,6 +712,33 @@ describe('timeline: our own parse of the message wins over the model label', () 
   });
 });
 
+describe('browsing intent through the whole triage path', () => {
+  it.each([
+    'Flat ki price kya hai? Abhi sirf dekh raha hu, koi jaldi nahi.',
+    'प्लॉट के बारे में जानकारी चाहिए, अभी सिर्फ देख रहे हैं, कोई जल्दी नहीं।',
+    'ਪਲਾਟ ਬਾਰੇ ਜਾਣਕਾਰੀ ਚਾਹੀਦੀ ਹੈ, ਹਾਲੇ ਸਿਰਫ਼ ਦੇਖ ਰਹੇ ਹਾਂ, ਕੋਈ ਕਾਹਲੀ ਨਹੀਂ।',
+  ])(
+    '%s gets no timeline and no timeline points, even if the model says immediate',
+    async (message) => {
+      const { lead } = await aiFixture({ lead: { message } });
+      const word = message.split(/[ ,.]/)[0];
+      await run(
+        lead,
+        fakeLlm(
+          triageOutput({
+            timeline: 'immediate',
+            evidence: { intent: word, timeline: word, budget: '', location: '', requirement: '' },
+          }),
+        ),
+      );
+      const l = await stored(lead);
+      expect(l.ai.extracted.timeline).toBe('unknown');
+      expect(l.ai.timelineSource ?? null).toBeNull();
+      expect(l.ai.reasons.join(' ')).not.toMatch(/within 2 weeks|immediately/);
+    },
+  );
+});
+
 describe('evidence: the words each kept value rests on are stored for the lead detail', () => {
   const message =
     'Namaste, mujhe Sector 70 Mohali ke paas 2BHK flat chahiye, budget 60 lakh tak hai. Agle mahine tak shift hona hai.';
