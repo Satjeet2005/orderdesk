@@ -6,3 +6,13 @@ runner is tested with a mocked model, but the live run has not been done: it nee
 approval and a count of today's calls (`--used-today N`).
 
 To run it: `cd server && npm run eval` prints the plan and refuses; `npm run eval -- --yes --used-today N` runs it.
+
+## Before the first live run
+
+The timeline parser was fixed before any live run. Checking the committed cases against the parser
+with no model found that "Abhi sirf dekh raha hu, koi jaldi nahi" (and its Hindi and Punjabi
+equivalents, cases `t14`, `t24`, `t35`) were read as "within 2 weeks". The parser now treats a
+stated lack of hurry or plain browsing as no timeline ("unknown", no timeline points), in English,
+Hinglish, Devanagari and Gurmukhi, while a concrete time frame in the same message still wins. The
+cases were not changed. So the first live run measures the fixed parser, and the numbers it records
+cannot be compared with the parser as it was before.
