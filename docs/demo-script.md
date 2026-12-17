@@ -41,7 +41,7 @@ The card has exactly the states below. None of them is an error page; each has a
 
 | What the screen shows | Why | What you say |
 | --- | --- | --- |
-| **Analysing…** for more than about 15 seconds | Gemini is slow or the host just woke up | "The AI takes a few seconds; the lead is already in the inbox and nobody waits on it." Open the older seeded lead instead (it says **Demo data. This score comes from simple rules.**) and continue from 0:42 |
+| **Analysing…** for longer than you are willing to wait on camera | Gemini is slow or the host just woke up | "The AI takes a few seconds; the lead is already in the inbox and nobody waits on it." Open the older seeded lead instead (it says **Demo data. This score comes from simple rules.**) and continue from 0:42 |
 | **Not analysed yet. Today's AI limit has been reached, so this lead was not analysed.** | The daily call budget is used up | "I put a daily cap on AI calls so a demo can never run up a bill. The lead is still captured and the team can reply." Continue with **Draft a reply** only if drafts are not also refused; otherwise skip to a seeded lead |
 | **Not analysed yet. The analysis could not be completed.** | The model answered something unusable twice | "If the model gives nonsense we do not use it." Owner presses **Re-run analysis** once |
 | **Not analysed yet. AI analysis is not switched on for this server.** | No API key on the server | "On this server the AI is switched off; everything else works." Skip to step 4 on a seeded lead |

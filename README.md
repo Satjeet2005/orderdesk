@@ -132,6 +132,7 @@ Server and client suites run with no network: the database is in memory, no exte
 ## Known limits
 
 - **The live evaluation has not been run**, so there is no measured accuracy. The PRD's "about 2 seconds" for a lead to appear on a second device and "about 10 seconds" for triage are **not measured**; the manual QA script has the steps to measure them.
+- **No timing number in this repository was measured on a deployed site.** The site is not deployed. The only measured figures in the docs (the PRD's targets are targets, not results) are query times and one model smoke call (engineering notes) and one server-side loopback figure (acceptance report) were taken on one developer machine, are labelled as such where they appear, and say nothing about what a visitor would see. The live URL, screenshots and demo video are placeholders (top of this file and "Screenshots and video") until they exist.
 - A known weakness of the timeline reader, found by checking it against the evaluation cases without any model: "Abhi sirf dekh raha hu, koi jaldi nahi" ("just looking, no hurry") is read as "within 2 weeks" because "abhi" (now) is read as urgent and the negation is in another clause. It would mislabel such a lead as urgent.
 - The inbox row shows the score chip and a message preview; the PRD's one-line summary ("₹60 L max · Sector 70 · Flat · 2 BHK · Immediate") appears in the lead's analysis card, not in the row.
 - Not deployed; header behaviour, proxy settings (`TRUST_PROXY_HOPS`) and the embed on a real WordPress page are **[PLACEHOLDER: not verified]**.

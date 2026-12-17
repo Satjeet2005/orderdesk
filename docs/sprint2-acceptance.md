@@ -124,12 +124,14 @@ deployment has already spent today, which this tool cannot see).
 
 **Not met** as written: no two-device run was done, so there is no figure for it.
 
-What was measured, and what it does and does not mean. A throwaway test (not kept in the repo)
-posted 25 public form submissions to a real HTTP and Socket.io server on loopback and timed each from
-the request to the `lead:created` event arriving at a connected client:
-**median 8.5 ms, p95 12.9 ms, max 35.3 ms (n = 25)**. The event arrives about when the HTTP answer
-does. This excludes the network, the host, the browser's refetch of the list, rendering, and a
-second physical device. It only shows the server is not the slow part; it is not the criterion.
+What was measured, and what it does and does not mean. **This is a server-side loopback figure from
+one developer machine, not a figure from a deployed site, and not the criterion.** A throwaway test
+(not kept in the repo) posted 25 public form submissions to a real HTTP and Socket.io server on
+loopback and timed each from the request to the `lead:created` event arriving at a connected client:
+median 8.5 ms, p95 12.9 ms, max 35.3 ms (n = 25). The event arrives about when the HTTP answer does.
+This excludes the network, the host, the browser's refetch of the list, rendering, and a second
+physical device. It only shows the server code is not the slow part. Do not quote it as how fast the
+product is.
 
 Automated pieces: `tests/realtimeEvents.test.js` (exact payload keys, no personal data, emitted only
 after a successful write), `tests/realtime.test.js` (handshake, rooms, expiry), client

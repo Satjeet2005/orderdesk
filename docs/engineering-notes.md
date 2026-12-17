@@ -41,7 +41,7 @@ Last run 2026-12-17: server 37 files, 1,215 tests; client 30 files, 307 tests; a
 
 `server/scripts/explainQueries.js` starts its own throwaway in-memory MongoDB, generates fictional leads with the demo generator and runs `explain('executionStats')` for the queries the app really issues (captured from `listLeads` and `todayQueue` through Mongoose's debug hook, not copied). It is a measurement tool, not a seed: `node scripts/explainQueries.js --leads 50000` (about 40 seconds). It never touches another database.
 
-The worst-case tenant in the generated data holds 60% of the leads (30,000 of 50,000; 900 of 1,500). Measured 2026-12-12 on one developer machine, MongoDB from `mongodb-memory-server`:
+The worst-case tenant in the generated data holds 60% of the leads (30,000 of 50,000; 900 of 1,500). Measured 2026-12-12 on one developer machine, MongoDB from `mongodb-memory-server` (an in-memory database, not a deployed one, so the times show relative cost, not what a visitor would wait):
 
 | Query (largest tenant) | Before: docs examined / returned, time | After: docs examined / returned, time |
 | --- | --- | --- |
@@ -118,7 +118,7 @@ Inbox search is an escaped substring match inside one business and cannot use an
 One real run of `npm run smoke:gemini -- --yes` (`server/scripts/smokeGemini.js`): one triage call and one reply-draft call on a made-up Hinglish lead (a fictional "Northstar Realty (smoke test)", a demo-block phone), through the real `runTriage` and `createReply` against a throwaway in-memory database.
 
 - **Outcome: success. 2 model calls, no retries, no 429, no error.** Model `gemini-3.5-flash-lite`, free tier, Interactions API.
-- Latency 2,776 ms (triage) and 2,304 ms (draft). Tokens in/out 671/229 and 714/115.
+- Latency 2,776 ms (triage) and 2,304 ms (draft), from one call each, measured from a developer machine over home internet, not from a deployed host: one sample, not a typical figure. Tokens in/out 671/229 and 714/115.
 - **Response shape observed** (top-level keys): `status`, `usage` (`total_input_tokens`, `total_output_tokens`, `total_thought_tokens`, ...), `created`, `updated`, `service_tier`, `steps` (an array of 2), `object`, `model`, `continuation_ids`, `output_text` (a string), plus the SDK's `sdkHttpResponse`. There is no `outputs` key: this is the `steps` shape the changelog describes (6 May 2026). The parser used `output_text`. The SDK does not expose the HTTP status on success, so none is recorded.
 - **Accepted by the API as sent:** the model ID, `system_instruction`, `input`, `response_format` with a JSON schema, `store: false`, `generation_config.max_output_tokens`. `temperature` was removed first (the changelog deprecates it, 21 July 2026), so whether the API would still accept it is untested.
 - The triage JSON passed Zod. The score was 95 ("hot"). The draft was in Latin-script Hinglish, used only facts from the knowledge text, kept the business facts correct, and no guard fired (no flags, nothing removed).
@@ -218,5 +218,6 @@ real finding the first evaluation should show, and fixing it is the owner's call
 event to draft to opened to mark-sent to 404 for other tenants, over one real HTTP and Socket.io
 server with only the model mocked. Mutation-checked: `firstResponseAt` overwritable, a personal field
 in the created event, a reply looked up without the tenant, a phone number in the job payload: all
-killed. Server-side time from the public form request to the `lead:created` event on loopback, 25
-samples: median 8.5 ms, p95 12.9 ms, max 35.3 ms. That is not the two-device figure.
+killed. (A one-off loopback timing taken on a developer machine, public form request to the
+`lead:created` event, is recorded in `docs/sprint2-acceptance.md` criterion g with its limits. It is
+server-side only, not measured on a deployed site, and not the two-device figure.)

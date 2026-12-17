@@ -22,7 +22,7 @@ when you choose to.
 - Root directory: `server`. Build command: `npm ci`. Start command: `npm start`. Node 22.
 - Health check path: `/health` (the API serves it at the root, not under `/api`).
 - Set the environment variables listed below. Never commit them.
-- Free-tier services sleep; the first request after idle can take 30 to 60 seconds. The README says so.
+- Free-tier services sleep; the first request after idle can be slow (hosts commonly document tens of seconds; not measured here). The README says so.
 
 ### Environment variables (server)
 
