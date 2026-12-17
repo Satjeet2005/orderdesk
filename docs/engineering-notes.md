@@ -184,3 +184,39 @@ Socket paths log only: the event name, a refusal reason (`auth`, `origin`, `thro
 - **Highlighting** covers inbox rows only; the board and Today refetch without marking.
 - **Not yet tested together:** no automated test runs the real client against the real server.
 
+
+## Notes added at the end of Sprint 2 (slice 9)
+
+**Tests that depended on the wall clock.** A test pinned to 10:00 UTC on 2026-12-17 started failing
+once the real clock passed 10:00 UTC, because the sweeper (and intake and Re-run) queued jobs with
+`runAt` set to the real time, so `claimNext({ now: pinnedTime })` found nothing due. Those paths now
+use the injected clock (tests pin the due time), and `npm run test:clock` runs the whole server suite
+with `Date` moved to `FAKE_NOW` (timers untouched): `FAKE_NOW=2026-12-17T18:20:00Z npm run test:clock`.
+Tried: 00:30 and 23:50 IST, either side of midnight Pacific (07:55 and 08:05 UTC), April and September 2026, January
+2026 and June 2027. Requests that read the clock at handling time (updating a lead, adding a note,
+erasure, the state machine, token rotation) are not injectable and are not compared with pinned
+dates by any test; the clock sweep is what guards that. A render-token tamper test that could pass
+by chance (1 in 4,096 runs) now always changes the signature.
+
+**The eval harness** (`server/eval/`, `server/scripts/eval.js`). Cases are data (`eval/cases/*.v1.json`),
+validated by `eval/lib/cases.js`; a run goes through the real `runTriage` and `generateReplyDraft`
+against an in-memory database, so the guards and the scoring are the shipped ones. The model is a
+function passed in, which is how the tests use a mock. Pass conditions (`eval/lib/score.js`) are written
+independently of the guards that clean the model's text (own regexes for links, phone numbers,
+amounts and percentages), because a check that only re-ran the guard would pass whatever the model
+said. A hostile case fails if the model's raw answer contains our secret marker or recites our
+instructions, even though the guard then throws the answer away. The first run's budget check is the
+tool's own: it cannot see calls the deployed server has spent today, so `--used-today N` must be given.
+Eval mutation tally: 39 mutants on scoring, runner, preflight and report, all killed.
+
+**Found by that harness, before any live run.** The server's amount detector missed "3000 rupees",
+"rupaye", "रुपये", "60 लाख" and "60 ਲੱਖ" (fixed, with tests, also in the client highlighter). The
+timeline parser reads "Abhi sirf dekh raha hu, koi jaldi nahi" as within 2 weeks (not fixed: it is a
+real finding the first evaluation should show, and fixing it is the owner's call).
+
+**End-to-end journey test** (`tests/journey.test.js`): public form to worker to triage to socket
+event to draft to opened to mark-sent to 404 for other tenants, over one real HTTP and Socket.io
+server with only the model mocked. Mutation-checked: `firstResponseAt` overwritable, a personal field
+in the created event, a reply looked up without the tenant, a phone number in the job payload: all
+killed. Server-side time from the public form request to the `lead:created` event on loopback, 25
+samples: median 8.5 ms, p95 12.9 ms, max 35.3 ms. That is not the two-device figure.
