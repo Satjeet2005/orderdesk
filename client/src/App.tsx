@@ -10,6 +10,7 @@ import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { HomePage } from './pages/HomePage';
 import { BoardPage } from './pages/BoardPage';
 import { FormSettingsPage } from './pages/FormSettingsPage';
+import { IntegrationsPage } from './pages/IntegrationsPage';
 import { InboxPage } from './pages/InboxPage';
 import { LeadDetailPage } from './pages/LeadDetailPage';
 import { LoginPage } from './pages/LoginPage';
@@ -23,6 +24,7 @@ const PAGES: Record<string, ReactElement> = {
   today: <TodayPage />,
   board: <BoardPage />,
   'settings/form': <FormSettingsPage />,
+  'settings/integrations': <IntegrationsPage />,
   'leads/:id': <LeadDetailPage />,
 };
 

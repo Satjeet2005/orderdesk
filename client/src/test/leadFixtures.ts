@@ -82,6 +82,8 @@ export function makeDetail(
     ai: {
       ...base.ai,
       extracted: null,
+      evidence: null,
+      timelineSource: null,
       reasons: ['Genuine enquiry with contact details', 'States a budget'],
       isSpam: false,
       spamReason: null,

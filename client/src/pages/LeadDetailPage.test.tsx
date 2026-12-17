@@ -40,6 +40,7 @@ function setup(
       );
       return { status: 200, data: { lead: current } };
     },
+    [`GET /leads/${detail.id}/replies`]: () => ({ status: 200, data: { replies: [] } }),
     [`PATCH /leads/${detail.id}`]: record('patch'),
     [`POST /leads/${detail.id}/notes`]: record('note'),
     [`DELETE /leads/${detail.id}`]: () => ({ status: 200, data: { ok: true } }),
@@ -80,7 +81,10 @@ describe('lead detail: contents', () => {
     expect(screen.getByText('spring')).toBeInTheDocument();
     expect(screen.getByText('States a budget')).toBeInTheDocument();
     expect(screen.getByText(/Auto-scored \(rules\)/)).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/gemini|\bAI\b/i);
+    // Seeded data is never presented as model output: not "Gemini" anywhere, and no "AI" in the score card.
+    expect(document.body.textContent).not.toMatch(/gemini/i);
+    const card = screen.getByRole('group', { name: /lead score/i });
+    expect(card.textContent).not.toMatch(/\bAI\b/i);
   });
 
   it('a duplicate links to the earlier lead', async () => {

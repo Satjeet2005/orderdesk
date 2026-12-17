@@ -89,6 +89,10 @@ export interface LeadDetail extends Omit<LeadSummary, 'ai'> {
   consent: { given: boolean; at: string | null; textVersion: number } | null;
   ai: LeadAiSummary & {
     extracted: Record<string, unknown> | null;
+    /** The visitor's own words behind each kept value ('' when none). Null for older leads and seed data. */
+    evidence: Record<string, string> | null;
+    /** Who decided the timeline: the visitor's form choice, our rules, or the model's quote. */
+    timelineSource: 'form' | 'rules' | 'model' | null;
     reasons: string[];
     isSpam: boolean | null;
     spamReason: string | null;

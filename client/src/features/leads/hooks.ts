@@ -71,6 +71,9 @@ export function useLeadDetail(businessId: string | null, id: string) {
     queryKey: leadKeys.detail(businessId ?? 'none', id),
     enabled: Boolean(businessId),
     queryFn: () => getLead(id),
+    // While the analysis is running, look again every few seconds (the live update, when it
+    // connects, makes this instant; this is the fallback).
+    refetchInterval: (query) => (query.state.data?.ai.status === 'pending' ? 4000 : false),
   });
 }
 

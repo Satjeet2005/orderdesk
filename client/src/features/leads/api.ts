@@ -95,6 +95,12 @@ export async function updateLead(id: string, patch: LeadPatch): Promise<LeadDeta
   return data.lead;
 }
 
+/** Re-run the AI analysis (owner or admin). The API answers 202 with the lead, now "pending". */
+export async function rerunTriage(id: string): Promise<LeadDetail> {
+  const { data } = await http.post<{ lead: LeadDetail }>(`/leads/${id}/triage`);
+  return data.lead;
+}
+
 export async function addNote(id: string, type: 'note' | 'call', text: string) {
   const { data } = await http.post<{ lead: LeadDetail }>(`/leads/${id}/notes`, { type, text });
   return data.lead;

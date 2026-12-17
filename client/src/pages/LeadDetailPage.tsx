@@ -5,12 +5,14 @@ import { PageLoading } from '../components/PageLoading';
 import { useSelectedBusiness, BUSINESS_PARAM } from '../features/app/useSelectedBusiness';
 import { useAuth } from '../features/auth/useAuth';
 import * as api from '../features/leads/api';
+import { AiCard } from '../features/ai/AiCard';
 import { ContactActions } from '../features/leads/ContactActions';
 import { ConfirmDialog, LostReasonDialog, WonValueDialog } from '../features/leads/dialogs';
 import { leadKeys, useLeadDetail, useTeam } from '../features/leads/hooks';
-import { ScoreChip, StatusBadge, Tag } from '../features/leads/LeadBadges';
+import { StatusBadge, Tag } from '../features/leads/LeadBadges';
 import { moveLabel, sourceText, STATUS_LABEL } from '../features/leads/labels';
-import { canDeleteLeads } from '../features/leads/permissions';
+import { canDeleteLeads, canRerunAi } from '../features/leads/permissions';
+import { ReplyComposer } from '../features/replies/ReplyComposer';
 import { Timeline } from '../features/leads/Timeline';
 import type { LeadDetail, LeadStatus, LostReason } from '../features/leads/types';
 import { getApiError } from '../lib/apiError';
@@ -270,26 +272,9 @@ export function LeadDetailPage() {
         )}
       </div>
 
-      <div className={card} aria-labelledby="analysis-title" role="group">
-        <h2 id="analysis-title" className="text-lg font-semibold">
-          Lead score
-        </h2>
-        {l.ai.score === null ? (
-          <p className="mt-2 text-sm text-gray-700">Not scored yet.</p>
-        ) : (
-          <div className="mt-2 space-y-2 text-sm">
-            <ScoreChip ai={l.ai} />
-            {l.ai.summary && <p>{l.ai.summary}</p>}
-            {l.ai.reasons.length > 0 && (
-              <ul className="list-disc pl-5">
-                {l.ai.reasons.map((r) => (
-                  <li key={r}>{r}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </div>
+      <AiCard lead={l} businessId={businessId} canRerun={Boolean(user && canRerunAi(user.role))} />
+
+      <ReplyComposer leadId={l.id} businessId={businessId} contactIsDemo={l.contact.isDemo} />
 
       <div className={card}>
         <h2 className="text-lg font-semibold">Status</h2>

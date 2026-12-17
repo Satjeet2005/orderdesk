@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type FormEvent } from 'react';
+import { SettingsTabs } from '../components/SettingsTabs';
 import { Modal } from '../components/Modal';
 import { PageLoading } from '../components/PageLoading';
 import { useSelectedBusiness } from '../features/app/useSelectedBusiness';
@@ -154,6 +155,7 @@ function FormSettingsEditor({
 
   return (
     <section className="space-y-4">
+      <SettingsTabs />
       <h1 className="text-2xl font-semibold">Form settings</h1>
       <div role="status" aria-live="polite" className="sr-only">
         {notice}
