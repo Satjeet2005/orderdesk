@@ -1,3 +1,4 @@
+import { disconnectBusinessSockets } from '../sockets/events.js';
 import { CAPABILITIES } from '../config/constants.js';
 import { Business } from '../models/Business.js';
 import { AppError } from '../utils/AppError.js';
@@ -66,5 +67,6 @@ export async function archiveBusiness(user, id) {
     { $set: { isArchived: true } },
     { returnDocument: 'after' },
   ).lean();
+  disconnectBusinessSockets(updated._id); // its people leave the real-time rooms at once
   return toBusinessDto(updated, { canConfigure: canConfigure(user) });
 }

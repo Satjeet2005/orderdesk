@@ -11,6 +11,7 @@ import { buildMeta, skipFor } from '../utils/pagination.js';
 import { assertCapability } from '../middleware/requireCapability.js';
 import { NOTE_DELETE_WINDOW_MS, toLeadDto, toLeadSummaryDto } from './dto.js';
 import { createLead } from './leadIntake.js';
+import { emitLeadUpdated } from '../sockets/events.js';
 import { allowedTransitions } from './leadTransitions.js';
 import { resolveBusiness, tenantFilter } from './tenancy.js';
 
@@ -50,6 +51,12 @@ const withMoves = (dto, user) => ({
   ...dto,
   allowedTransitions: allowedTransitions(dto.status, user.role),
 });
+
+/** The lead was just changed in the database: tell the rooms, then return the detail. */
+async function announced(user, lead, now = new Date()) {
+  emitLeadUpdated(lead);
+  return detail(user, lead, now);
+}
 
 async function detail(user, lead, now = new Date()) {
   return withMoves(toLeadDto(lead, { user, people: await peopleFor(lead), now }), user);
@@ -286,6 +293,7 @@ export async function updateLead(user, id, patch) {
   }
   if (Object.keys(update).length) {
     await Lead.updateOne(leadScope(user, lead._id), update);
+    return announced(user, await Lead.findOne(leadScope(user, lead._id)).lean());
   }
   return detail(user, await Lead.findOne(leadScope(user, lead._id)).lean());
 }
@@ -335,7 +343,7 @@ export async function addNote(user, id, { type, text }) {
       `A lead can hold at most ${MAX_NOTES} notes and calls`,
     );
   }
-  return detail(user, await Lead.findOne(leadScope(user, lead._id)).lean());
+  return announced(user, await Lead.findOne(leadScope(user, lead._id)).lean());
 }
 
 /** Author only, within 10 minutes (inclusive). Recorded in the activity list. */
@@ -373,7 +381,7 @@ export async function deleteNote(user, id, noteId, now = new Date()) {
     },
   );
   if (res.modifiedCount === 0) throw forbidden();
-  return detail(user, await Lead.findOne(leadScope(user, lead._id)).lean(), now);
+  return announced(user, await Lead.findOne(leadScope(user, lead._id)).lean(), now);
 }
 
 // ---- erasure (PRD 9.7) ------------------------------------------------------------------------

@@ -1,3 +1,4 @@
+import { emitLeadUpdated } from '../sockets/events.js';
 import { Lead } from '../models/Lead.js';
 import { AppError } from '../utils/AppError.js';
 import { assertCapability } from '../middleware/requireCapability.js';
@@ -74,5 +75,7 @@ export async function transitionLead(user, id, { to, expectedVersion, lostReason
     }
     throw err;
   }
-  return getLeadDetail(user, await Lead.findOne(tenantFilter(user, { _id: id })).lean());
+  const moved = await Lead.findOne(tenantFilter(user, { _id: id })).lean();
+  emitLeadUpdated(moved);
+  return getLeadDetail(user, moved);
 }

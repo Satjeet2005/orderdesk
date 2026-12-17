@@ -10,6 +10,7 @@ import { replyLink } from '../utils/deepLinks.js';
 import { aiAvailability } from './ai/aiGate.js';
 import { generateReplyDraft } from './ai/replyDraft.js';
 import { leadScope, loadLead, markFirstResponse } from './leadService.js';
+import { emitLeadUpdated } from '../sockets/events.js';
 import { tenantFilter } from './tenancy.js';
 
 const replyNotFound = () => new AppError('NOT_FOUND', 'Reply not found');
@@ -194,7 +195,10 @@ export async function markSent(user, replyId, { now = new Date() } = {}) {
       { status: 'sent', sentAt: now, sentBy: user.id, finalText },
     );
     if (res.modifiedCount === 1) {
-      await markFirstResponse(leadScope(user, reply.leadId), now);
+      if (await markFirstResponse(leadScope(user, reply.leadId), now)) {
+        const lead = await Lead.findOne(leadScope(user, reply.leadId)).lean();
+        if (lead) emitLeadUpdated(lead); // firstResponseAt just changed
+      }
       return present(user, await Reply.findOne(replyScope(user, reply)).lean());
     }
     reply = await loadReply(user, replyId); // edited or sent meanwhile: look again

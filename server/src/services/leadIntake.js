@@ -10,6 +10,7 @@ import {
 import { AppError } from '../utils/AppError.js';
 import { normalizePhone } from '../utils/phone.js';
 import { evaluateSpam } from './spamRules.js';
+import { emitLeadCreated } from '../sockets/events.js';
 import { scheduleTriage } from './ai/triageScheduling.js';
 
 function demoBlockPhone(raw) {
@@ -162,6 +163,7 @@ export async function createLead({ scope, now = new Date(), ...input }) {
 
   try {
     const lead = await Lead.create(doc);
+    emitLeadCreated(lead); // after the write succeeded; never throws
     // Never part of saving the lead: if scheduling fails, the sweeper finds the pending lead later.
     if (lead.ai?.status === 'pending') {
       const { code } = await scheduleTriage(lead);

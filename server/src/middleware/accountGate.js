@@ -1,5 +1,4 @@
-import { Business } from '../models/Business.js';
-import { User } from '../models/User.js';
+import { loadLiveAccount, toSessionUser } from '../services/liveAccount.js';
 import { AppError } from '../utils/AppError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { authenticate } from './authenticate.js';
@@ -18,26 +17,12 @@ const unauthenticated = () => new AppError('UNAUTHENTICATED', 'Authentication re
  */
 export function accountGate({ allowPasswordChangePending = false } = {}) {
   const gate = asyncHandler(async (req, _res, next) => {
-    const account = await User.findById(req.user.id)
-      .select('role agencyId businessId isActive mustChangePassword')
-      .lean();
-    if (!account?.isActive) throw unauthenticated();
-
-    if (account.businessId) {
-      const business = await Business.findById(account.businessId).select('isArchived').lean();
-      if (!business || business.isArchived) throw unauthenticated();
-    }
-
-    if (account.mustChangePassword && !allowPasswordChangePending) {
+    const { account, problem } = await loadLiveAccount(req.user.id);
+    if (problem === 'inactive' || problem === 'archived') throw unauthenticated();
+    if (problem === 'password_change' && !allowPasswordChangePending) {
       throw new AppError('PASSWORD_CHANGE_REQUIRED', 'You must change your password first');
     }
-
-    req.user = {
-      id: String(account._id),
-      role: account.role,
-      agencyId: String(account.agencyId),
-      businessId: account.businessId ? String(account.businessId) : null,
-    };
+    req.user = toSessionUser(account);
     next();
   });
   // Markers so the route-structure test can see which guards a route really has.

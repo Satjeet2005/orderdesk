@@ -1,3 +1,4 @@
+import { disconnectUserSockets } from '../sockets/events.js';
 import bcrypt from 'bcryptjs';
 import { env } from '../config/env.js';
 import { User } from '../models/User.js';
@@ -80,5 +81,6 @@ export async function deactivateUser(actor, id) {
     },
     { returnDocument: 'after' },
   ).lean();
+  disconnectUserSockets(target._id);
   return toUserDto(updated);
 }

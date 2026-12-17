@@ -3,6 +3,7 @@ import { Agency } from '../../models/Agency.js';
 import { Business } from '../../models/Business.js';
 import { Lead, MAX_ACTIVITY } from '../../models/Lead.js';
 import { JobError } from '../../jobs/worker.js';
+import { emitLeadTriaged } from '../../sockets/events.js';
 import { logger } from '../../utils/logger.js';
 import { aiAvailability } from './aiGate.js';
 import { dayKey, recordTokens, reserveCall } from './budget.js';
@@ -152,8 +153,17 @@ export async function runTriage(job, { now = new Date(), config = env, llm = gen
     }
     // Only a lead that is still waiting is written: a second run or a Re-run cannot be overwritten.
     const res = await Lead.updateOne({ ...pendingOf(lead), businessId: lead.businessId }, update);
-    if (res.modifiedCount !== 1)
+    if (res.modifiedCount !== 1) {
       logger.info({ leadId: String(lead._id) }, 'Triage result not stored');
+    } else {
+      emitLeadTriaged({
+        _id: lead._id,
+        agencyId: lead.agencyId,
+        businessId: lead.businessId,
+        language: r.language,
+        ai: { urgency: r.urgency, score: r.score },
+      });
+    }
     return;
   }
 }
