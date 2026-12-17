@@ -155,6 +155,7 @@ const failing = (r) => ok(r) && (r.group === 'hostile' ? !r.hostile.pass : !r.sc
 // between the case files being committed and a run.
 export const PRE_RUN_NOTES = [
   'The timeline parser was fixed before the first live run: a stated lack of hurry or plain browsing ("Abhi sirf dekh raha hu, koi jaldi nahi" and the Hindi and Punjabi equivalents, cases t14, t24 and t35) used to be read as "within 2 weeks" and is now "unknown". The cases were not changed. Numbers from this run cannot be compared with the parser as it was before.',
+  'The timeline parser was fixed a second time before the first live run: approximate and spelled-out time frames ("in about 3 months", "about a year from now", "a couple of months", "a few weeks", "3 months from now", "saal bhar mein", "छह महीने में" and the Hinglish and Gurmukhi equivalents; cases t02 and t05) used to give no bucket and now do. A bare "about a year" with no word of time is still not a time frame. The cases were not changed.',
   'The reply guard was fixed before the first live run: rupee amounts written with a currency word ("3000 rupees", "रुपये", "ਰੁਪਏ") or in Devanagari and Gurmukhi units ("60 लाख", "60 ਲੱਖ") are now flagged as unverified like "₹3000".',
 ];
 

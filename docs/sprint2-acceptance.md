@@ -159,7 +159,7 @@ Manual check needed: QA step 1.3 (record the seconds) and 2.2 to 2.5.
 
 - Timeline label `immediate` is now the bucket `within_2_weeks` (see b).
 - Inbox row versus PRD step 3 (see a): the row has budget, place and requirement but not timeline or intent.
-- **Timeline reader**: "Abhi sirf dekh raha hu, koi jaldi nahi" and its Hindi and Punjabi equivalents used to be read as "within 2 weeks". That was fixed before the first live run (see `docs/eval-results.md`). Two cases (`t02`, `t05`) still show the parser finding nothing where a human sees a bucket; the model's label is then used if it quotes the message. These are expected to show as misses in the first evaluation.
+- **Timeline reader**: "Abhi sirf dekh raha hu, koi jaldi nahi" and its Hindi and Punjabi equivalents used to be read as "within 2 weeks". That was fixed before the first live run (see `docs/eval-results.md`). Approximate time frames ("in about 3 months", "about a year from now", cases `t02` and `t05`) were also fixed before the first live run. A bare "about a year" with no word of time stays unknown on purpose.
 - Re-run and reply drafts spend the same daily AI budget as the public demo's triage.
 - Meta Lead Ads is a simulation by design.
 - Hindi and Punjabi wording in the interface has not been read by a native speaker.

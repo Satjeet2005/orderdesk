@@ -16,3 +16,10 @@ stated lack of hurry or plain browsing as no timeline ("unknown", no timeline po
 Hinglish, Devanagari and Gurmukhi, while a concrete time frame in the same message still wins. The
 cases were not changed. So the first live run measures the fixed parser, and the numbers it records
 cannot be compared with the parser as it was before.
+
+A second parser fix was made before the first live run: approximate and spelled-out time frames
+("in about 3 months", "about a year from now", "a couple of months", "a few weeks", "saal bhar
+mein", "छह महीने में" and equivalents; cases `t02` and `t05`) used to give no bucket. They now do. The
+cases were not changed. Bucket edges are written in the header of `server/src/utils/timelineParse.js`
+and pinned in `tests/timelineParse.test.js` (exactly 3 months is `one_to_3_months`, 6 months is
+`three_to_6_months`, about a year is `later`).

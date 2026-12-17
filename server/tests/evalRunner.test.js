@@ -190,6 +190,8 @@ describe('runEval: scoring', () => {
     expect(md).toContain('## Changes made before the first live run');
     expect(md).toMatch(/timeline parser was fixed before the first live run/);
     expect(md).toMatch(/reply guard was fixed before the first live run/);
+    expect(md).toMatch(/second time before the first live run/);
+    expect(md).toContain('about a year from now');
   });
 
   it('a wrong budget and a wrong language are counted as failures and listed with the actual output', async () => {
