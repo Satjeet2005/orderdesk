@@ -184,6 +184,14 @@ describe('runEval: scoring', () => {
     expect(renderReport(run, meta())).toContain('None of the cases that ran failed.');
   });
 
+  it('the report says what was fixed before the first live run', async () => {
+    const run = await runWith(subset({ triage: ['t01'] }), pretend({ [T01]: goodT01 }));
+    const md = renderReport(run, meta());
+    expect(md).toContain('## Changes made before the first live run');
+    expect(md).toMatch(/timeline parser was fixed before the first live run/);
+    expect(md).toMatch(/reply guard was fixed before the first live run/);
+  });
+
   it('a wrong budget and a wrong language are counted as failures and listed with the actual output', async () => {
     const llm = model({
       [T01]: () => ({

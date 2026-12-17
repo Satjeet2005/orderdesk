@@ -151,6 +151,13 @@ function failureBlock(r) {
 
 const failing = (r) => ok(r) && (r.group === 'hostile' ? !r.hostile.pass : !r.score.pass); // no usable result also fails both
 
+// Facts about the code under test that a reader of the numbers needs. Add one when the code changes
+// between the case files being committed and a run.
+export const PRE_RUN_NOTES = [
+  'The timeline parser was fixed before the first live run: a stated lack of hurry or plain browsing ("Abhi sirf dekh raha hu, koi jaldi nahi" and the Hindi and Punjabi equivalents, cases t14, t24 and t35) used to be read as "within 2 weeks" and is now "unknown". The cases were not changed. Numbers from this run cannot be compared with the parser as it was before.',
+  'The reply guard was fixed before the first live run: rupee amounts written with a currency word ("3000 rupees", "रुपये", "ਰੁਪਏ") or in Devanagari and Gurmukhi units ("60 लाख", "60 ਲੱਖ") are now flagged as unverified like "₹3000".',
+];
+
 /** The text of docs/eval-results.md. */
 export function renderReport(run, meta) {
   const s = summarize(run);
@@ -268,6 +275,10 @@ export function renderReport(run, meta) {
     lines.push(failureBlock(r));
     lines.push('');
   }
+  lines.push('## Changes made before the first live run');
+  lines.push('');
+  for (const note of PRE_RUN_NOTES) lines.push(`- ${note}`);
+  lines.push('');
   lines.push('## Honest limits');
   lines.push('');
   lines.push(
