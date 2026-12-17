@@ -1,6 +1,9 @@
 import mongoose from 'mongoose';
 import { Lead, MAX_ACTIVITY, MAX_NOTES } from '../models/Lead.js';
 import { LeadTombstone } from '../models/LeadTombstone.js';
+import { Job } from '../models/Job.js';
+import { Reply } from '../models/Reply.js';
+import { triageDedupeKey } from '../jobs/sweeper.js';
 import { User } from '../models/User.js';
 import { AppError } from '../utils/AppError.js';
 import { normalizePhone } from '../utils/phone.js';
@@ -374,14 +377,17 @@ export async function deleteNote(user, id, noteId, now = new Date()) {
 }
 
 // ---- erasure (PRD 9.7) ------------------------------------------------------------------------
-// Hard delete, then a tombstone with no personal data. (Replies arrive in Sprint 2 and will be
-// removed here too.) Erasure must not fail because of the tombstone, so the delete comes first.
+// Hard delete, then a tombstone with no personal data. The lead's replies (their text holds personal
+// data) and its queued triage job go with it. Erasure must not fail because of the tombstone, so
+// the delete comes first.
 export async function deleteLead(user, id) {
   const lead = await loadLead(user, id);
   assertCapability(user, 'leads:delete');
 
   const deleted = await Lead.findOneAndDelete(leadScope(user, lead._id)).lean();
   if (!deleted) throw leadNotFound(); // erased by someone else a moment ago
+  await Reply.deleteMany({ leadId: deleted._id, agencyId: deleted.agencyId });
+  await Job.deleteMany({ dedupeKey: triageDedupeKey(deleted._id), agencyId: deleted.agencyId });
   await LeadTombstone.create({
     agencyId: deleted.agencyId,
     businessId: deleted.businessId,

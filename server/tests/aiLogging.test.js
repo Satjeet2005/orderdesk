@@ -33,7 +33,8 @@ import { createLead } from '../src/services/leadIntake.js';
 import { runTriage, onTriageGiveUp } from '../src/services/ai/triageService.js';
 import { startDb, stopDb, clearDb } from './helpers/db.js';
 import { createUserWithRole } from './helpers/auth.js';
-import { aiConfig, aiFixture, fakeLlm, llmError, triageOutput } from './helpers/ai.js';
+import { createReply } from '../src/services/replyService.js';
+import { aiConfig, aiFixture, fakeLlm, llmError, replyOutput, triageOutput } from './helpers/ai.js';
 
 const app = createApp();
 const NAME = 'Zed Zebrowski';
@@ -171,5 +172,56 @@ describe('no personal data, prompts or model output in logs', () => {
     expect((await call(other)).status).toBe(404);
     // The route's response itself may carry the lead for the owner; the LOG must not.
     expectClean();
+  });
+});
+
+describe('reply drafts and the reply routes keep the same promise', () => {
+  const REPLY_WORDS = 'REPLYMODELWORDS quiet-garden-plan';
+  const secrets = [...SECRETS, 'REPLYMODELWORDS', 'quiet-garden', 'HANDWRITTENSECRET'];
+  const clean = () => {
+    const all = logLines.join('');
+    for (const x of secrets) expect(all, `log leaked ${x}`).not.toContain(x);
+    expect(all).not.toMatch(/system prompt|Ignore previous|BEGIN reply_input|Secret marker/i);
+  };
+
+  it('drafts (good, guarded, leaking, failing), then edit, opened, mark-sent, list and 404', async () => {
+    const f = await newLead();
+    const staff = await createUserWithRole('business_staff', {
+      agency: f.agency,
+      business: f.business,
+    });
+    const other = await createUserWithRole('business_owner');
+    const deps = (llm) => ({ config, llm, sleep: async () => {} });
+    const make = (llm, body = {}) =>
+      createReply(staff.user, String(f.lead._id), { channel: 'whatsapp', ...body }, deps(llm));
+    await make(fakeLlm(replyOutput({ text: `Hi ${NAME} ${REPLY_WORDS}`, usedFacts: [] })));
+    await make(
+      fakeLlm(
+        replyOutput({ text: `See https://evil.example ${REPLY_WORDS} ${PHONE}`, usedFacts: [] }),
+      ),
+    );
+    await make(fakeLlm((req) => replyOutput({ text: req.system.slice(0, 200) }))).catch(() => {});
+    await make(fakeLlm(llmError('unavailable'))).catch(() => {});
+    const manual = await make(fakeLlm(replyOutput()), { text: 'HANDWRITTENSECRET for Zed' });
+    const call = (method, path, who, body) => {
+      const r = request(app)[method](`/api/v1${path}`).set('Authorization', who.authHeader);
+      return body === undefined ? r : r.send(body);
+    };
+    expect(
+      (
+        await call('patch', `/replies/${manual.id}`, staff, {
+          finalText: 'HANDWRITTENSECRET edited',
+        })
+      ).status,
+    ).toBe(200);
+    expect((await call('post', `/replies/${manual.id}/opened`, staff, {})).status).toBe(200);
+    expect((await call('post', `/replies/${manual.id}/mark-sent`, staff, {})).status).toBe(200);
+    expect((await call('get', `/leads/${f.lead._id}/replies`, staff)).status).toBe(200);
+    expect((await call('post', `/replies/${manual.id}/mark-sent`, other, {})).status).toBe(404);
+    expect((await call('patch', `/replies/${manual.id}`, other, { finalText: 'x' })).status).toBe(
+      404,
+    );
+    expect(logLines.length).toBeGreaterThan(0);
+    clean();
   });
 });

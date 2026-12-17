@@ -6,6 +6,7 @@ import { CAPABILITIES, ROLES } from '../src/config/constants.js';
 import { Business } from '../src/models/Business.js';
 import { Job } from '../src/models/Job.js';
 import { Lead } from '../src/models/Lead.js';
+import { Reply } from '../src/models/Reply.js';
 import { User } from '../src/models/User.js';
 import { startDb, stopDb } from './helpers/db.js';
 import { createBusiness, createUserWithRole } from './helpers/auth.js';
@@ -36,7 +37,7 @@ const hasParam = (path) => path.includes(':');
 // ---- the table ------------------------------------------------------------------------------
 // public:     no login needed; nothing else to prove here.
 // self:       any logged-in user acting on their own account.
-// resource:   'business' | 'user' for routes whose :id names a tenant resource.
+// resource:   'business' | 'user' | 'lead' | 'reply' for routes whose :id names a tenant resource.
 // body:       a VALID body, so validation can never hide an authorization result.
 // forbidden:  actors (names from buildWorld) who lack the capability but are INSIDE their own
 //             scope; `target` is the resource they own (resource routes only).
@@ -182,6 +183,36 @@ const TABLE = {
       await Lead.countDocuments({ 'ai.status': 'pending' }),
     ],
   },
+  // ---- Replies (Sprint 2, slice 4). Any business role works them (leads:work). A body with `text`
+  // is a hand-written reply, so no model is involved in this suite.
+  'GET /api/v1/leads/:id/replies': { resource: 'lead', forbidden: [] },
+  'POST /api/v1/leads/:id/replies': {
+    resource: 'lead',
+    body: { text: 'isolation reply' },
+    forbidden: [],
+    watch: () => Reply.countDocuments(),
+  },
+  'PATCH /api/v1/replies/:id': {
+    resource: 'reply',
+    body: { finalText: 'isolation edit' },
+    forbidden: [],
+    watch: async () => JSON.stringify(await Reply.find().sort({ _id: 1 }).lean()),
+  },
+  'POST /api/v1/replies/:id/opened': {
+    resource: 'reply',
+    body: {},
+    forbidden: [],
+    watch: async () => JSON.stringify(await Reply.find().sort({ _id: 1 }).lean()),
+  },
+  'POST /api/v1/replies/:id/mark-sent': {
+    resource: 'reply',
+    body: {},
+    forbidden: [],
+    watch: async () => [
+      JSON.stringify(await Reply.find().sort({ _id: 1 }).lean()),
+      await Lead.countDocuments({ firstResponseAt: { $ne: null } }),
+    ],
+  },
 };
 
 // Who must get a 404 for whose resources: across agencies AND across businesses of one agency.
@@ -201,6 +232,14 @@ const FOREIGN = {
     ['staffA1', w.leadA2._id],
     ['ownerA1', w.leadB1._id],
     ['ownerB1', w.leadA1._id],
+  ],
+  reply: (w) => [
+    ['adminA', w.replyB1._id],
+    ['adminB', w.replyA1._id],
+    ['ownerA1', w.replyA2._id],
+    ['staffA1', w.replyA2._id],
+    ['ownerA1', w.replyB1._id],
+    ['ownerB1', w.replyA1._id],
   ],
   user: (w) => [
     ['adminA', w.ownerB1.user._id],
@@ -228,6 +267,19 @@ beforeAll(async () => {
   w.leadA1 = await lead(w.a1, w.agencyA, 'Lead A1');
   w.leadA2 = await lead(w.a2, w.agencyA, 'Lead A2');
   w.leadB1 = await lead(w.b1, w.agencyB, 'Lead B1');
+  const reply = (l, by) =>
+    Reply.create({
+      agencyId: l.agencyId,
+      businessId: l.businessId,
+      leadId: l._id,
+      channel: 'whatsapp',
+      draftText: 'Isolation draft',
+      origin: 'manual',
+      createdBy: by,
+    });
+  w.replyA1 = await reply(w.leadA1, w.ownerA1.user._id);
+  w.replyA2 = await reply(w.leadA2, w.ownerA2.user._id);
+  w.replyB1 = await reply(w.leadB1, w.ownerB1.user._id);
 });
 afterAll(stopDb);
 

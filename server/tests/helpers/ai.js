@@ -113,3 +113,11 @@ export const blockBody = (parts, label = 'lead_input') => {
   ).exec(parts[0]);
   return m ? { boundary: m[1], body: m[2] } : null;
 };
+
+/** A valid reply answer for MESSAGE (Hinglish, WhatsApp). */
+export const replyOutput = (over = {}) => ({
+  text: 'Namaste Test! Hamare 2BHK flats 55 lakh se shuru hote hain. Site visit free hai, roz 10am se 6pm. Kab aana chahenge?',
+  language: 'hinglish',
+  usedFacts: ['2BHK flats start at 55 lakh', 'Site visits are free'],
+  ...over,
+});
